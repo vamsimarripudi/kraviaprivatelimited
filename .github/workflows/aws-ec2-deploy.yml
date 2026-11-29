@@ -24,6 +24,33 @@ jobs:
           aws-region: ap-south-2
           role-to-assume: ${{ vars.KRAVIA_AWS_DEPLOY_ROLE_ARN }}
           role-session-name: KraviaEC2Deploy
+      - name: Bootstrap EC2 runtime through SSM
+        id: ssm_bootstrap
+        shell: bash
+        env:
+          TARGET_INSTANCE: ${{ vars.KRAVIA_AWS_EC2_INSTANCE_ID }}
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$TARGET_INSTANCE" =~ ^i-[0-9a-f]{8,17}$ ]]
+          aws ec2 describe-instances --instance-ids "$TARGET_INSTANCE" --region ap-south-2 \
+            --query 'Reservations[0].Instances[0].Tags[?Key==`Project`].Value | [0]' --output text | grep -qx kravia
+          BOOTSTRAP_COMMANDS='["set -e","curl --fail --silent --show-error --location https://raw.githubusercontent.com/vamsimarripudi/kraviaprivatelimited/RELEASE_SHA/infra/aws/ec2/bootstrap.sh --output /tmp/kravia-bootstrap.sh","chmod 0700 /tmp/kravia-bootstrap.sh","/tmp/kravia-bootstrap.sh RELEASE_SHA"]'
+          BOOTSTRAP_COMMANDS="${BOOTSTRAP_COMMANDS//RELEASE_SHA/$RELEASE_SHA}"
+          COMMAND_ID="$(aws ssm send-command \
+            --document-name AWS-RunShellScript \
+            --instance-ids "$TARGET_INSTANCE" \
+            --region ap-south-2 \
+            --parameters "commands=$BOOTSTRAP_COMMANDS" \
+            --comment "KRAVIA EC2 bootstrap $RELEASE_SHA" \
+            --query 'Command.CommandId' --output text)"
+          echo "command_id=$COMMAND_ID" >> "$GITHUB_OUTPUT"
+          aws ssm wait command-executed --command-id "$COMMAND_ID" --instance-id "$TARGET_INSTANCE" --region ap-south-2
+          STATUS="$(aws ssm get-command-invocation \
+            --command-id "$COMMAND_ID" --instance-id "$TARGET_INSTANCE" --region ap-south-2 \
+            --query Status --output text)"
+          test "$STATUS" = Success
       - name: Deploy immutable commit through SSM Run Command
         id: ssm_deploy
         shell: bash
@@ -52,7 +79,7 @@ jobs:
           echo "SSM deployment completed for $RELEASE_SHA"
 
       - name: Capture safe deployment diagnostics
-        if: always() && steps.ssm_deploy.outputs.command_id != ''
+        if: always() && (steps.ssm_deploy.outputs.command_id != '' || steps.ssm_bootstrap.outputs.command_id != '')
         shell: bash
         env:
           TARGET_INSTANCE: ${{ vars.KRAVIA_AWS_EC2_INSTANCE_ID }}
