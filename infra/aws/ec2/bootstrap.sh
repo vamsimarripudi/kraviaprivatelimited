@@ -17,8 +17,10 @@ REPO=/opt/kravia/repo
 DEPLOY=/opt/kravia/deploy.sh
 STATUS_MARKER=/run/kravia/bootstrap-status
 COMPOSE_VERSION=v5.8.1
+BUILDX_VERSION=v0.39.1
 COMPOSE_PLUGIN_DIR=/usr/local/lib/docker/cli-plugins
 COMPOSE_PLUGIN="$COMPOSE_PLUGIN_DIR/docker-compose"
+BUILDX_PLUGIN="$COMPOSE_PLUGIN_DIR/docker-buildx"
 mkdir -p /run/kravia
 rm -f "$STATUS_MARKER"
 trap 'rc=$?; printf "KRAVIA_BOOTSTRAP_FAILED sha=%s line=%s status=%s\\n" "$SHA" "$LINENO" "$rc" > "$STATUS_MARKER"; exit "$rc"' ERR
@@ -61,6 +63,45 @@ install_compose_plugin() {
   rm -f "$checksum_tmp" "$binary_tmp"
 }
 
+install_buildx_plugin() {
+  local machine buildx_arch expected checksum_tmp binary_tmp actual asset
+  machine="$(uname -m)"
+  case "$machine" in
+    x86_64|amd64)
+      buildx_arch=amd64
+      expected=903090816da68f8bc1a2ff5346dd163a5adacfce4548d003c75df42cd47a9bf4
+      ;;
+    aarch64|arm64)
+      buildx_arch=arm64
+      expected=05c88e0f9152825e609a1cdb391faf14d5f94d23d071eaecb87bae69d98da8b8
+      ;;
+    *)
+      echo "Unsupported EC2 architecture for Docker Buildx: $machine" >&2
+      return 1
+      ;;
+  esac
+
+  asset="buildx-$BUILDX_VERSION.linux-$buildx_arch"
+  checksum_tmp="$(mktemp)"
+  binary_tmp="$(mktemp)"
+  curl --fail --silent --show-error --location \
+    "https://github.com/docker/buildx/releases/download/$BUILDX_VERSION/checksums.txt" \
+    --output "$checksum_tmp"
+  curl --fail --silent --show-error --location \
+    "https://github.com/docker/buildx/releases/download/$BUILDX_VERSION/$asset" \
+    --output "$binary_tmp"
+  actual="$(sha256sum "$binary_tmp" | awk '{print $1}')"
+  if [[ "$actual" != "$expected" ]]; then
+    echo "Docker Buildx checksum mismatch for $buildx_arch" >&2
+    rm -f "$checksum_tmp" "$binary_tmp"
+    return 1
+  fi
+  grep -F "*$asset" "$checksum_tmp" >/dev/null
+  install -d -m 0755 "$COMPOSE_PLUGIN_DIR"
+  install -m 0755 "$binary_tmp" "$BUILDX_PLUGIN"
+  rm -f "$checksum_tmp" "$binary_tmp"
+}
+
 if command -v dnf >/dev/null 2>&1; then
   dnf install -y docker git python3
   if ! command -v curl >/dev/null 2>&1; then
@@ -86,6 +127,8 @@ if ! docker compose version >/dev/null 2>&1; then
   install_compose_plugin
 fi
 docker compose version >/dev/null
+install_buildx_plugin
+docker buildx version >/dev/null
 
 install -d -m 0700 -o root -g root /opt/kravia
 install -d -m 0700 -o root -g root /etc/kravia
