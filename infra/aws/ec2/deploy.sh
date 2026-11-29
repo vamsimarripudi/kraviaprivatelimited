@@ -13,6 +13,7 @@ fi
 # container logs that may contain credentials.
 failure_marker=/run/kravia/deploy-status
 mkdir -p /run/kravia
+rm -f "$failure_marker"
 trap 'rc=$?; printf "KRAVIA_DEPLOY_FAILED sha=%s line=%s status=%s\\n" "$SHA" "$LINENO" "$rc" > "$failure_marker"; exit "$rc"' ERR
 
 if [[ "${EUID}" -ne 0 ]]; then
@@ -41,11 +42,11 @@ git merge-base --is-ancestor "$SHA" origin/main || {
 }
 git checkout --detach --force "$SHA" --quiet
 test "$(stat -c '%a' /etc/kravia)" = "700"
-test "$(stat -c '%a' /etc/kravia/api.env)" = "600"
-test "$(stat -c '%a' /etc/kravia/worker.env)" = "600"
 # Backup, compatibility and staging checks are required before approving
 # the production GitHub Environment that authorizes this operation.
 python3 infra/aws/ec2/ssm_to_env.py --region ap-south-2
+test "$(stat -c '%a' /etc/kravia/api.env)" = "600"
+test "$(stat -c '%a' /etc/kravia/worker.env)" = "600"
 COMPOSE=(docker compose -f infra/aws/ec2/compose.yaml)
 "${COMPOSE[@]}" version >/dev/null
 "${COMPOSE[@]}" build api worker
