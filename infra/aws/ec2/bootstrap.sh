@@ -15,9 +15,23 @@ fi
 
 REPO=/opt/kravia/repo
 DEPLOY=/opt/kravia/deploy.sh
+STATUS_MARKER=/run/kravia/bootstrap-status
+mkdir -p /run/kravia
+trap 'rc=$?; printf "KRAVIA_BOOTSTRAP_FAILED sha=%s line=%s status=%s\\n" "$SHA" "$LINENO" "$rc" > "$STATUS_MARKER"; exit "$rc"' ERR
 
-dnf install -y docker git python3
-dnf install -y docker-compose-plugin || true
+if command -v dnf >/dev/null 2>&1; then
+  dnf install -y docker git python3
+  dnf install -y docker-compose-plugin || true
+elif command -v yum >/dev/null 2>&1; then
+  yum install -y docker git python3
+  yum install -y docker-compose-plugin || true
+elif command -v apt-get >/dev/null 2>&1; then
+  apt-get update -y
+  DEBIAN_FRONTEND=noninteractive apt-get install -y docker.io docker-compose-plugin git python3 curl
+else
+  echo 'Supported package manager not found' >&2
+  exit 1
+fi
 systemctl enable --now docker
 docker compose version >/dev/null
 
