@@ -58,11 +58,12 @@ jobs:
           TARGET_INSTANCE: ${{ vars.KRAVIA_AWS_EC2_INSTANCE_ID }}
         run: |
           set -euo pipefail
+          DIAGNOSTIC_COMMANDS='["set -e","hostname","git -C /opt/kravia/repo rev-parse --verify HEAD || true","docker compose -f /opt/kravia/repo/infra/aws/ec2/compose.yaml ps --format json || true","curl -sS -o /dev/null -w HTTP_STATUS:%{http_code} --max-time 5 http://127.0.0.1:8000/health/live || true","cat /run/kravia/deploy-status 2>/dev/null || true"]'
           DIAGNOSTIC_COMMAND_ID="$(aws ssm send-command \
             --document-name AWS-RunShellScript \
             --instance-ids "$TARGET_INSTANCE" \
             --region ap-south-2 \
-            --parameters 'commands=["set -e", "printf \'host=\'; hostname", "printf \'repo_sha=\'; git -C /opt/kravia/repo rev-parse --verify HEAD || true", "printf \'compose=\'; docker compose -f /opt/kravia/repo/infra/aws/ec2/compose.yaml ps --format \'{{.Service}}={{.State}}={{.Health}}\' | tr \'\\n\' \';\' || true", "printf \'live_http=\'; curl -sS -o /dev/null -w \'%{http_code}\' --max-time 5 http://127.0.0.1:8000/health/live || true", "printf \'failure_marker=\'; cat /run/kravia/deploy-status 2>/dev/null || true"]' \
+            --parameters "commands=$DIAGNOSTIC_COMMANDS" \
             --comment "KRAVIA safe diagnostics" \
             --query 'Command.CommandId' --output text)"
           aws ssm wait command-executed --command-id "$DIAGNOSTIC_COMMAND_ID" --instance-id "$TARGET_INSTANCE" --region ap-south-2 || true
