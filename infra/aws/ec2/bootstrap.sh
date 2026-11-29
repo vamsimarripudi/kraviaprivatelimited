@@ -20,6 +20,7 @@ COMPOSE_VERSION=v5.8.1
 COMPOSE_PLUGIN_DIR=/usr/local/lib/docker/cli-plugins
 COMPOSE_PLUGIN="$COMPOSE_PLUGIN_DIR/docker-compose"
 mkdir -p /run/kravia
+rm -f "$STATUS_MARKER"
 trap 'rc=$?; printf "KRAVIA_BOOTSTRAP_FAILED sha=%s line=%s status=%s\\n" "$SHA" "$LINENO" "$rc" > "$STATUS_MARKER"; exit "$rc"' ERR
 
 install_compose_plugin() {

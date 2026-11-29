@@ -53,6 +53,15 @@ class HyderabadInfrastructureTests(unittest.TestCase):
     self.assertIn("e169103deb35aa6633a78eca0a2a0658275d573dd689a33c839c71badfa00cce", bootstrap)
 
 
+  def test_deploy_loads_ssm_before_checking_generated_env_files(self):
+    deploy = read("infra/aws/ec2/deploy.sh")
+    load_index = deploy.index("ssm_to_env.py")
+    api_mode_index = deploy.index('stat -c \'%a\' /etc/kravia/api.env')
+    worker_mode_index = deploy.index('stat -c \'%a\' /etc/kravia/worker.env')
+    self.assertLess(load_index, api_mode_index)
+    self.assertLess(load_index, worker_mode_index)
+
+
   def test_deploy_workflow_is_hyd_and_ssm_only(self):
     workflow = read(".github/workflows/aws-ec2-deploy.yml")
     self.assertIn("aws-region: ap-south-2", workflow)
