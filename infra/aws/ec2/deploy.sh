@@ -50,7 +50,11 @@ test "$(stat -c '%a' /etc/kravia/worker.env)" = "600"
 COMPOSE=(docker compose -f infra/aws/ec2/compose.yaml)
 "${COMPOSE[@]}" version >/dev/null
 "${COMPOSE[@]}" build api worker
-"${COMPOSE[@]}" up -d clamav
+clamav_error=/run/kravia/clamav-error
+rm -f "$clamav_error"
+if ! "${COMPOSE[@]}" up -d clamav 2>"$clamav_error"; then
+  exit 1
+fi
 "${COMPOSE[@]}" run --rm --no-deps api sh -c \
   'alembic upgrade head && python -c "from backend.main import initialize_database; initialize_database()"'
 "${COMPOSE[@]}" up -d api worker

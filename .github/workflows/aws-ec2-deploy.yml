@@ -85,7 +85,7 @@ jobs:
           TARGET_INSTANCE: ${{ vars.KRAVIA_AWS_EC2_INSTANCE_ID }}
         run: |
           set -euo pipefail
-          DIAGNOSTIC_COMMANDS='["set -e","hostname","git -C /opt/kravia/repo rev-parse --verify HEAD || true","docker compose -f /opt/kravia/repo/infra/aws/ec2/compose.yaml ps --format json || true","curl -sS -o /dev/null -w HTTP_STATUS:%{http_code} --max-time 5 http://127.0.0.1:8000/health/live || true","cat /run/kravia/bootstrap-status /run/kravia/deploy-status 2>/dev/null || true"]'
+          DIAGNOSTIC_COMMANDS='["set -e","hostname","git -C /opt/kravia/repo rev-parse --verify HEAD || true","docker --version || true","docker compose version || true","docker compose -f /opt/kravia/repo/infra/aws/ec2/compose.yaml config --services || true","docker compose -f /opt/kravia/repo/infra/aws/ec2/compose.yaml ps --format json || true","stat -c %a /etc/kravia /etc/kravia/api.env /etc/kravia/worker.env 2>/dev/null || true","curl -sS -o /dev/null -w HTTP_STATUS:%{http_code} --max-time 5 http://127.0.0.1:8000/health/live || true","cat /run/kravia/clamav-error /run/kravia/bootstrap-status /run/kravia/deploy-status 2>/dev/null || true"]'
           DIAGNOSTIC_COMMAND_ID="$(aws ssm send-command \
             --document-name AWS-RunShellScript \
             --instance-ids "$TARGET_INSTANCE" \

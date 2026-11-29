@@ -60,6 +60,7 @@ class HyderabadInfrastructureTests(unittest.TestCase):
     worker_mode_index = deploy.index('stat -c \'%a\' /etc/kravia/worker.env')
     self.assertLess(load_index, api_mode_index)
     self.assertLess(load_index, worker_mode_index)
+    self.assertIn("clamav-error", deploy)
 
 
   def test_deploy_workflow_is_hyd_and_ssm_only(self):
@@ -67,6 +68,8 @@ class HyderabadInfrastructureTests(unittest.TestCase):
     self.assertIn("aws-region: ap-south-2", workflow)
     self.assertIn("aws ssm send-command", workflow)
     self.assertIn("aws ec2 describe-instances", workflow)
+    self.assertIn("docker compose version", workflow)
+    self.assertIn("clamav-error", workflow)
     self.assertNotIn("aws_access_key_id", workflow)
 
 
