@@ -48,6 +48,7 @@ class HyderabadInfrastructureTests(unittest.TestCase):
     self.assertIn("x86_64|amd64", bootstrap)
     self.assertIn("aarch64|arm64", bootstrap)
     self.assertIn("sha256sum", bootstrap)
+    self.assertIn("curl-minimal", bootstrap)
     self.assertIn("cf2713394ca63900da5d00e0be12045634cea93a504e1ab2f2ae24eed7f2d359", bootstrap)
     self.assertIn("e169103deb35aa6633a78eca0a2a0658275d573dd689a33c839c71badfa00cce", bootstrap)
 
