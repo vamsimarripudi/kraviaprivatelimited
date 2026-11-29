@@ -7,6 +7,14 @@ if [[ ! "$SHA" =~ ^[a-f0-9]{40}$ ]]; then
   echo '40-character commit SHA required' >&2
   exit 2
 fi
+
+# Keep a non-sensitive failure marker for SSM diagnostics. The deployment
+# workflow can report the failing command line without exposing env values or
+# container logs that may contain credentials.
+failure_marker=/run/kravia/deploy-status
+mkdir -p /run/kravia
+trap 'rc=$?; printf "KRAVIA_DEPLOY_FAILED sha=%s line=%s status=%s\\n" "$SHA" "$LINENO" "$rc" > "$failure_marker"; exit "$rc"' ERR
+
 if [[ "${EUID}" -ne 0 ]]; then
   echo 'Root execution through SSM Run Command required' >&2
   exit 2
