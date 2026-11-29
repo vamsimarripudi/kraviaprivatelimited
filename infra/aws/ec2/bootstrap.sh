@@ -61,10 +61,16 @@ install_compose_plugin() {
 }
 
 if command -v dnf >/dev/null 2>&1; then
-  dnf install -y docker git python3 curl
+  dnf install -y docker git python3
+  if ! command -v curl >/dev/null 2>&1; then
+    dnf install -y curl || dnf install -y curl-minimal
+  fi
   dnf install -y docker-compose-plugin || true
 elif command -v yum >/dev/null 2>&1; then
-  yum install -y docker git python3 curl
+  yum install -y docker git python3
+  if ! command -v curl >/dev/null 2>&1; then
+    yum install -y curl || yum install -y curl-minimal
+  fi
   yum install -y docker-compose-plugin || true
 elif command -v apt-get >/dev/null 2>&1; then
   apt-get update -y
