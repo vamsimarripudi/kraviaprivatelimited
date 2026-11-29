@@ -49,7 +49,11 @@ test "$(stat -c '%a' /etc/kravia/api.env)" = "600"
 test "$(stat -c '%a' /etc/kravia/worker.env)" = "600"
 COMPOSE=(docker compose -f infra/aws/ec2/compose.yaml)
 "${COMPOSE[@]}" version >/dev/null
-"${COMPOSE[@]}" build api worker
+build_error=/run/kravia/build-error
+rm -f "$build_error"
+if ! "${COMPOSE[@]}" build api worker >"$build_error" 2>&1; then
+  exit 1
+fi
 clamav_error=/run/kravia/clamav-error
 rm -f "$clamav_error"
 if ! "${COMPOSE[@]}" up -d clamav >"$clamav_error" 2>&1; then
