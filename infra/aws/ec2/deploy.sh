@@ -52,7 +52,7 @@ COMPOSE=(docker compose -f infra/aws/ec2/compose.yaml)
 "${COMPOSE[@]}" build api worker
 clamav_error=/run/kravia/clamav-error
 rm -f "$clamav_error"
-if ! "${COMPOSE[@]}" up -d clamav 2>"$clamav_error"; then
+if ! "${COMPOSE[@]}" up -d clamav >"$clamav_error" 2>&1; then
   exit 1
 fi
 "${COMPOSE[@]}" run --rm --no-deps api sh -c \
