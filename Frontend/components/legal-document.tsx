@@ -2,9 +2,11 @@ import Link from "next/link";
 import { ArrowUpRight, FileText } from "lucide-react";
 import { LegalDocumentActions } from "@/components/legal-document-actions";
 import { LegalPrintDocument } from "@/components/legal-print-document";
+import { KraviaAiPolicyNotice } from "@/components/kravia-ai-policy-notice";
 import type { PublicContentRecord } from "@/lib/content/types";
 import { legalSectionAnchor, parseLegalDocumentBody } from "@/lib/legal/document-body";
 import type { LegalDocumentBody } from "@/lib/legal/types";
+import { kraviaAiPolicySlugs, type KraviaAiPolicySlug } from "@/lib/kravia-ai";
 import styles from "./legal-document.module.css";
 
 function dateLabel(value?: string | null) {
@@ -32,6 +34,7 @@ export function LegalDocument({ article }: { article: PublicContentRecord }) {
   const document = parseLegalDocumentBody(article.body) ?? fallbackBody(article);
   const updated = dateLabel(article.updatedAt);
   const effective = dateLabel(document.effectiveDate ?? article.publishedAt);
+  const hasKraviaAiNotice = (kraviaAiPolicySlugs as readonly string[]).includes(article.slug);
   return <><article className={styles.document} aria-labelledby="legal-document-title">
     <header className={styles.header}>
       <p className="eyebrow">LEGAL &amp; TRUST</p>
@@ -62,6 +65,8 @@ export function LegalDocument({ article }: { article: PublicContentRecord }) {
         <div><h2>{section.title}</h2>{section.paragraphs.map((paragraph, paragraphIndex) => <p key={paragraphIndex}>{paragraph}</p>)}{section.tables?.map((table, tableIndex) => <div className={styles.tableWrap} key={tableIndex}><table><thead><tr>{table.headers.map((header) => <th scope="col" key={header}>{header}</th>)}</tr></thead><tbody>{table.rows.map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, cellIndex) => <td key={cellIndex}>{cell}</td>)}</tr>)}</tbody></table></div>)}</div>
       </section>)}
     </div>
+
+    {hasKraviaAiNotice ? <KraviaAiPolicyNotice slug={article.slug as KraviaAiPolicySlug} /> : null}
 
     {document.relatedPaths?.length ? <aside className={styles.related} aria-label="Related documents"><p className="eyebrow">RELATED DOCUMENTS</p>{document.relatedPaths.map((path) => <Link key={path} href={path}>Read related document <ArrowUpRight aria-hidden="true" /></Link>)}</aside> : null}
   </article><LegalPrintDocument article={article} document={document} effective={document.effectiveDate ?? article.publishedAt} updated={article.updatedAt} /></>;

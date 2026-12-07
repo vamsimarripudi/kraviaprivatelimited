@@ -34,6 +34,7 @@ const footerColumns = [
       ["Security", "/trust/security"],
       ["Privacy", "/trust/privacy"],
       ["Data protection / DPDP", "/trust/data-protection"],
+      ["KRAVIA AI deletion", "/account-deletion/kravia-ai"],
       ["Governance", "/governance"],
       ["Disclosures", "/disclosures"],
     ],
