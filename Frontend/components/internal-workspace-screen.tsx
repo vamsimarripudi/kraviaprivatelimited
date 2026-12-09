@@ -55,6 +55,7 @@ const OfficeCommercialHandoff = dynamic(() => import("@/components/office-commer
 const OfficeCompanyCalendar = dynamic(() => import("@/components/office-company-calendar").then((module) => module.OfficeCompanyCalendar), { loading: ModuleLoading });
 const OfficeCompanyInbox = dynamic(() => import("@/components/office-company-inbox").then((module) => module.OfficeCompanyInbox), { loading: ModuleLoading });
 const OfficeCrmWorkspace = dynamic(() => import("@/components/office-crm-workspace").then((module) => module.OfficeCrmWorkspace), { loading: ModuleLoading });
+const OfficeVidyaLumaGrowth = dynamic(() => import("@/components/office-vidyaluma-growth").then((module) => module.OfficeVidyaLumaGrowth), { loading: ModuleLoading });
 const OfficeContractWorkspace = dynamic(() => import("@/components/office-contract-workspace").then((module) => module.OfficeContractWorkspace), { loading: ModuleLoading });
 const OfficeCorporateCards = dynamic(() => import("@/components/office-corporate-cards").then((module) => module.OfficeCorporateCards), { loading: ModuleLoading });
 const OfficeControlRegister = dynamic(() => import("@/components/office-control-register").then((module) => module.OfficeControlRegister), { loading: ModuleLoading });
@@ -154,7 +155,7 @@ export function InternalWorkspaceScreen({ workspace, section }: Props) {
           : workspace === "office" && section === "notifications" ? <OfficeNotificationCenter />
           : workspace === "office" && section === "tasks" ? <OfficeCompanyInbox />
           : workspace === "office" && section === "calendar" ? <OfficeCompanyCalendar />
-          : workspace === "office" && section === "crm" ? <><OfficeCrmWorkspace /><OfficeCommercialHandoff /></>
+          : workspace === "office" && section === "crm" ? <>{identity.roles.some(role=>role==="OWNER"||role==="DIRECTOR") && permissions.includes("sales.crm.read") ? <OfficeVidyaLumaGrowth /> : null}<OfficeCrmWorkspace /><OfficeCommercialHandoff /></>
           : workspace === "office" && section === "contracts" ? <OfficeContractWorkspace />
           : workspace === "office" && section === "products" ? <OfficeMasterData kind="products" canCreate={identity.roles.includes("OWNER") && permissions.includes("master.product.create")} />
           : section === "customers" ? <OfficeMasterData kind="customers" canCreate={(identity.roles.includes("OWNER") || identity.roles.includes("FINANCE")) && permissions.includes("master.customer.create")} />
