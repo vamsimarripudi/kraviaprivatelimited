@@ -1,4 +1,5 @@
 import icons from './icons.mjs';
+import { encore } from './encore.mjs';
 import { site } from './site.mjs';
 
 const tag = 'midnight-show-2027',
@@ -7,10 +8,17 @@ const storage = 'new-year-2027:' + site.id;
 const href = (file) => new URL(file, import.meta.url).href;
 // Explicit FontFace registration also makes type available on WebGL textures in Safari.
 const face = new FontFace('NY27Display', 'url(' + href('display.woff2') + ')', { weight: '100 1000' });
-const typeset = face
-  .load()
-  .then((font) => document.fonts.add(font))
-  .catch(() => null);
+const faces = [face];
+if (site.id === 'company')
+  faces.push(new FontFace('NY27Serif', 'url(' + href('serif.woff2') + ')', { weight: '300 700' }));
+const typeset = Promise.all(
+  faces.map((f) =>
+    f
+      .load()
+      .then((font) => document.fonts.add(font))
+      .catch(() => null),
+  ),
+);
 let shown = false;
 function seen() {
   try {
@@ -36,7 +44,7 @@ const title = school
   ? 'Stay<br>curious.'
   : studio
     ? 'First<br>commit<span>.</span>'
-    : 'Happy New Year<span class="sr"> 2027</span>';
+    : 'Happy <span class="new-year">New Year</span><span class="sr"> 2027</span>';
 const soundEvents = school
   ? [
       [0.22, 659],
@@ -45,9 +53,14 @@ const soundEvents = school
       [2.5, 494],
       [3, 587],
       [4.3, 659],
+      [5.07, 1046.5],
+      [5.16, 1318.51],
+      [5.28, 1568],
       [5.3, 880],
       [5.8, 988],
       [6.25, 1175],
+      [6.25, 783.99],
+      [6.25, 587.33],
     ]
   : studio
     ? [
@@ -58,7 +71,13 @@ const soundEvents = school
         [3.1, 440],
         [4.4, 415],
         [5.3, 554],
+        [5.42, 830.61],
+        [5.54, 987.77],
+        [5.81, 830.61],
         [6.12, 659],
+        [6.12, 329.63],
+        [6.4, 987.77],
+        [6.68, 1318.51],
       ]
     : [
         [0.2, 130.8],
@@ -67,7 +86,13 @@ const soundEvents = school
         [3.3, 329.6],
         [4.3, 392],
         [5.4, 523],
+        [5.4, 196],
         [6.1, 659],
+        [6.1, 261.6],
+        [6.24, 392],
+        [6.53, 523.25],
+        [6.82, 784],
+        [7.36, 1046],
       ];
 // These frames come from the same camera timeline as the live WebGL scene.
 // Only browsers without WebGL 2 request this path. Keep a short look-ahead
@@ -93,6 +118,7 @@ async function framePlayer(canvas) {
   request(1);
   await first.decode();
   return {
+    fallback: true,
     release() {
       images.clear();
     },
@@ -159,16 +185,17 @@ class Show extends HTMLElement {
  <div id="dock" hidden><button id="start">${icons['rotate-clockwise']}<span>Replay 2027</span></button>${tool('dismiss', 'Hide celebration', 'x')}</div>
  <dialog aria-label="New Year 2027" class="${site.id}">
   <canvas aria-hidden="true"></canvas>
+  <div id="surprise" aria-hidden="true"></div>
   <div class="bar">
     <div class="brand"><img alt="" src="${site.mark}"><span>${site.name}</span></div>
     <button id="skip" autofocus>Skip ${arrow}</button>
   </div>
   <div class="hero" hidden>
-   ${school || studio ? '<p>' + (studio ? '01 JAN 2027' : 'Happy New Year 2027') + '</p>' : ''}
+   ${school || studio ? '<p>' + (studio ? 'HAPPY NEW YEAR 2027' : 'Happy New Year 2027') + '</p>' : ''}
    <h1>${title}</h1>
    <button id="action">${site.cta} ${studio ? icons['corner-down-left'] : arrow}</button>
   </div>
-  <div class="tools">${tool('again', 'Replay celebration', 'rotate-clockwise')}${tool('sound', 'Sound', 'volume-off')}${tool('pause', 'Pause animation', 'player-pause')}</div>
+  <div class="tools">${tool('pop', 'Celebrate', 'confetti')}${tool('again', 'Replay celebration', 'rotate-clockwise')}${tool('sound', 'Sound', 'volume-off')}${tool('pause', 'Pause animation', 'player-pause')}</div>
  </dialog>`;
     const $ = (s) => root.querySelector(s);
     const dialog = $('dialog'),
@@ -178,6 +205,7 @@ class Show extends HTMLElement {
       dock = $('#dock'),
       snd = $('#sound'),
       pause = $('#pause');
+    const pops = encore($('#surprise'), site.id);
     let view = null,
       audio = null,
       raf = 0,
@@ -211,6 +239,7 @@ class Show extends HTMLElement {
       opening = false,
       slow = 0;
     function close() {
+      pops.clear();
       ++serial;
       opening = false;
       clearTimeout(timer);
@@ -285,7 +314,10 @@ class Show extends HTMLElement {
       hero.style.opacity = String(visible);
       hero.style.translate = '0 ' + (1 - visible) * 13 + 'px';
       if (visible >= 0.995) measure();
-      if (view) view.render({ w, h, scale, t, x, y, exit, lineBox });
+      if (view) {
+        view.render({ w, h, scale, t, x, y, exit, lineBox });
+        pops.render(t, w, h, view.fallback, exit);
+      }
       cta.disabled = visible < 0.94 || exitAt !== null;
       dialog.classList.toggle('bright', school && t > 4.4);
       dialog.classList.toggle('settled', t > 5.35 || !view);
@@ -293,6 +325,7 @@ class Show extends HTMLElement {
       if (exit > 0) dialog.style.opacity = String(1 - Math.max(0, (exit - 0.64) / 0.36));
     }
     function still() {
+      pops.clear();
       view?.release();
       view = null;
       cancelAnimationFrame(raf);
@@ -355,6 +388,7 @@ class Show extends HTMLElement {
       if (!document.hidden && view && !paused) raf = requestAnimationFrame(tick);
     }
     function reset() {
+      pops.clear();
       previous = elapsed = t = px = py = x = y = index = 0;
       exitAt = null;
       paused = false;
@@ -477,21 +511,43 @@ class Show extends HTMLElement {
         px = py = 0;
       }
     });
-    let down;
+    let down,
+      previousPop = -1;
+    function celebrate(cx, cy) {
+      if (!view || exitAt !== null || prefersStill() || (t >= previousPop && t - previousPop < 0.12)) return;
+      take();
+      if (paused) {
+        paused = false;
+        controls();
+        resume();
+      }
+      previousPop = t;
+      pops.add(t, cx, cy);
+      const rootNote = studio ? 392 : school ? 659 : 329.63;
+      note(rootNote, 0, 0.27);
+      note(rootNote * 1.5, 0.065, 0.47);
+      note(rootNote * 2, 0.134, 0.7);
+    }
+    on($('#pop'), 'click', () => celebrate(Math.random() > 0.5 ? 0.78 : 0.22, 0.26 + Math.random() * 0.36));
     on(canvas, 'pointerdown', (e) => {
       down = [e.clientX, e.clientY];
     });
     on(canvas, 'pointerup', (e) => {
       if (!down || Math.hypot(down[0] - e.clientX, down[1] - e.clientY) > 12) return;
-      if (t >= 6.35) enter();
-      else if (studio && t < 1.1) t = 1.1;
+      down = null;
+      if (studio && t < 1.1) t = 1.1;
+      celebrate(e.clientX / dialog.clientWidth, e.clientY / dialog.clientHeight);
     });
     on(dialog, 'keydown', (e) => {
       if (e.key === 'Tab') take();
-      if (studio && e.key === 'Enter' && e.target === dialog) {
+      if (e.key === ' ' && e.target === dialog) {
+        e.preventDefault();
+        celebrate(0.5, 0.45);
+      }
+      if (e.key === 'Enter' && e.target === dialog) {
         e.preventDefault();
         if (t >= 6.35) enter();
-        else if (t < 1.1) t = 1.1;
+        else if (studio && t < 1.1) t = 1.1;
       }
     });
     on(canvas, 'webglcontextlost', (e) => {

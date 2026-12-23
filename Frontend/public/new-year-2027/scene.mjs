@@ -1,241 +1,492 @@
-// First light. Two rows of independently articulated aluminium louvers.
-// A projected gobo on the limestone turns their moving bands of shade into the date.
+// Midnight tide. A mirrored camera and a separate water pass reflect the scene
+// including the moving digits, pyrotechnics, stage lights and articulated fins.
 import {
   T,
   PI,
-  cos,
   sin,
+  cos,
   min,
   max,
-  mix,
   ease,
+  mix,
   seeded,
   model,
+  group,
   texture,
-  photo,
-  shoot,
+  flat,
+  plane,
+  cylinder,
   vec,
+  shoot,
 } from './motion.mjs';
+import { digits } from './numerals.mjs';
+import { shells, scatter, halo } from './festive.mjs';
+
+function skyline(low) {
+  const random = seeded(172);
+  return texture(low ? 2048 : 4096, low ? 1024 : 2048, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    for (const [s, c] of [
+      [0, '#010319'],
+      [0.44, '#020921'],
+      [0.73, '#061338'],
+      [0.866, '#102657'],
+      [0.944, '#204591'],
+      [1, '#e4a370'],
+    ])
+      g.addColorStop(s, c);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    const spot = (x, y, r, rgb, alpha) => {
+      const p = ctx.createRadialGradient(x, y, 0, x, y, r);
+      p.addColorStop(0, 'rgba(' + rgb + ',' + alpha + ')');
+      p.addColorStop(1, 'rgba(' + rgb + ',0)');
+      ctx.fillStyle = p;
+      ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+    };
+    for (let i = 0; i < 5900; i++) {
+      const x = random() * w,
+        y = h * (0.1 + random() * 0.86);
+      ctx.fillStyle = 'rgba(222,231,255,' + (0.14 + 0.81 * random()) + ')';
+      const s = (0.19 + random() ** 5 * 1.47) * (low ? 0.8 : 1);
+      ctx.fillRect(x, y, s, s);
+      if (i % 23 === 0) spot(x, y, 13, '136,169,254', 0.225);
+    }
+    for (let j = 0; j < 350; j++) {
+      const x = random() * w,
+        y = h * (0.62 + 0.21 * Math.sin(x * 0.005) + 0.26 * random());
+      spot(x, y, random() * h * 0.148, '61,85,177', random() * 0.06);
+    }
+    for (let layer = 0; layer < 3; layer++) {
+      for (let x = 0; x < w;) {
+        const ww = w * (0.0022 + 0.007 * random());
+        const ht = (0.015 + random() ** 3 * 0.07 + random() ** 22 * 0.08) * h * (0.66 + 0.16 * layer);
+        const y = h - ht;
+        ctx.fillStyle = ['#203566', '#10244d', '#060f2b'][layer];
+        ctx.fillRect(x, y, ww, ht);
+        ctx.fillStyle = '#030b2266';
+        ctx.fillRect(x, y, 0.284 * ww, ht);
+        if (random() > 0.74) {
+          ctx.fillStyle = '#0c1d39';
+          ctx.fillRect(x + ww * 0.25, y - ww * 0.2, ww * 0.5, ww * 0.2);
+          ctx.fillRect(x + ww * 0.48, y - ww * 0.86, 1.3, ww * 0.86);
+          ctx.fillStyle = '#ff5a5a';
+          ctx.fillRect(x + ww * 0.48, y - ww * 0.86, 2, 2);
+        }
+        if (random() > 0.6) {
+          ctx.fillStyle = layer === 2 ? '#329bff' : '#87a7d6';
+          ctx.fillRect(x, y, 0.8, ht * 0.83);
+          ctx.fillRect(x, y, ww, 1);
+        }
+        const step = low ? 3 : 4;
+        for (let a = x + 2; a < x + ww - 1; a += step)
+          for (let b = y + 3; b < h; b += step + 1) {
+            if (random() > 0.59) continue;
+            ctx.fillStyle = ['#b1ccf488', '#ffc487ef', '#a3dcffde', '#ffd990cf', '#95afda66'][
+              Math.floor(random() * 5)
+            ];
+            ctx.fillRect(a, b, 1 + random() * 1.8, 1.65);
+          }
+        x += ww + w * random() * 0.0019;
+      }
+    }
+    for (let j = 0; j < 1660; j++) {
+      const x = w * random(),
+        y = h - 2 - h * random() ** 4 * 0.035;
+      const tint = j % 3 ? '255,176,62' : '81,160,255';
+      spot(x, y, 4 + random() * 22, tint, 0.65);
+      ctx.fillStyle = '#ffedba';
+      ctx.fillRect(x - 1, y, 3.6, 2);
+    }
+  });
+}
+
+function buildNumeral(parent, character, material, trim) {
+  const assembly = group(parent);
+  const shape = new T.Shape();
+  for (const [j, path] of digits[character].entries()) {
+    const s = j ? new T.Path() : shape;
+    s.moveTo(...path[0]);
+    for (const p of path.slice(1)) s[p.length === 2 ? 'lineTo' : 'quadraticCurveTo'](...p);
+    s.closePath();
+    if (j) shape.holes.push(s);
+  }
+  function extrude(coat, d, z, offset, r) {
+    const geo = new T.ExtrudeGeometry(shape, {
+      depth: d,
+      bevelEnabled: true,
+      bevelSize: r,
+      bevelThickness: r,
+      bevelSegments: 4,
+      curveSegments: 16,
+      bevelOffset: offset,
+    });
+    model(assembly, geo, coat, 0, 0, z, false);
+  }
+  extrude(trim, 0.4, -0.21, -0.013, 0.061);
+  extrude(material, 0.033, 0.251, -0.033, 0.016);
+  return assembly;
+}
+
+function goldFinish(clock, trim) {
+  return new T.ShaderMaterial({
+    uniforms: { tm: clock, rim: { value: trim ? 1 : 0 } },
+    vertexShader: `
+      varying vec3 pos,N,local;
+      void main(){vec4 v=modelMatrix*vec4(position,1.);pos=v.xyz;local=position;N=normalize(mat3(modelMatrix)*normal);
+      gl_Position=projectionMatrix*viewMatrix*v;}`,
+    fragmentShader: `
+      varying vec3 pos,N,local;
+      uniform float tm,rim;
+      float gauss(float x,float v){return exp(-x*x*v);}
+      void main(){
+        vec3 V=normalize(cameraPosition-pos);
+        vec3 n=normalize(N);
+        vec3 r=reflect(-V,n);
+        float h=clamp(local.y*.398+.5,0.,1.);
+        float u=h+.047*pos.x+.033*sin(tm*1.42+pos.x*1.43)+.092*sin(pos.x*.99+1.75);
+        float brush=fract(sin(dot(floor(local.xy*vec2(201.,692.)),vec2(17.,79.)))*18629.98);
+        vec3 bronze=vec3(.23,.065,.013),mid=vec3(1.,.51,.10), white=vec3(1.,.895,.61);
+        vec3 color=mix(bronze,mid,smoothstep(-.11,.65,h));
+        color=mix(color,white,.46*smoothstep(.52,1.0,h)+.37*gauss(u-.69,16.));
+        color+=vec3(.53,.41,.2)*gauss(u-.85,111.)+vec3(.63,.46,.19)*gauss(u-.095,77.);
+        color*=.90+.11*brush;
+        float edge=abs(r.y+.35*sin(5.*r.x+pos.z))+.23*sin(pos.x*3.+tm*.5);
+        vec3 polished=mix(vec3(.12,.034,.007),mid,.5+.5*sin(7.8*edge+2.));
+        polished+=white*(1.7*gauss(edge-.55,70.)+1.6*gauss(edge-.02,270.)+.9*gauss(r.x-.28,90.));
+        polished+=vec3(.13,.22,.54)*gauss(r.y+.24,81.)*(1.-max(n.z,0.));
+        polished*=.78+.22*sin(18.*local.z+4.*edge);
+        color=mix(color,polished,max(rim,smoothstep(.03,.65,1.-n.z)));
+        float sweep=mod(max(tm-3.86,0.),5.9);
+        float band=pos.x-.49*pos.y+6.-sweep*5.34;
+        color+=vec3(1.1,.87,.59)*(.68*gauss(band,3.6)+.2*gauss(band-.86,19.));
+        color+=vec3(.47,.185,.024)*gauss(local.y+1.18,88.);
+        gl_FragColor=vec4(color,1.);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+function waterSurface(scene, engine, low, clock) {
+  const rt = new T.WebGLRenderTarget(512, 320, { depthBuffer: true });
+  const mirror = new T.PerspectiveCamera(40, 1, 0.035, 154);
+  const uniforms = { lake: { value: rt.texture }, tm: clock };
+  const material = new T.ShaderMaterial({
+    uniforms,
+    vertexShader: `varying vec4 ndc;varying vec3 p;
+   void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);ndc=gl_Position;}`,
+    fragmentShader: `
+   uniform sampler2D lake;
+   uniform float tm;
+   varying vec4 ndc;
+   varying vec3 p;
+   float hash(vec2 q){vec3 v=fract(vec3(q.xyx)*.1031);v+=dot(v,v.yzx+33.33);return fract((v.x+v.y)*v.z);}
+   float noise(vec2 q){
+     vec2 i=floor(q), f=fract(q);f=f*f*(3.-2.*f);
+     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);
+   }
+   void main(){
+     vec2 screen=.5+.5*ndc.xy/ndc.w;
+     vec2 uv=vec2(screen.x,1.-screen.y);
+     vec2 q=p.xz*vec2(2.2,18.);
+     float nx=noise(q*.34+tm*.56);
+     float ny=noise(q+vec2(-tm*.82,tm*1.7)+.73*nx);
+     float nz=noise(q*vec2(4.,2.35)+tm*1.7);
+     float wave=(nx-.5)+.81*(ny-.5)+.46*(nz-.5);
+     float power=clamp(.66-screen.y,.04,.72);
+     uv+=vec2(.013*(ny-.5),wave*.144)*power;
+     float glow=.002+.012*power;
+     vec3 reflection=texture2D(lake,uv).rgb*.6;
+     reflection+=.2*texture2D(lake,uv+vec2(.002,glow)).rgb+.2*texture2D(lake,uv-vec2(.002,glow)).rgb;
+     vec3 sea=vec3(.0025,.008,.043)+vec3(.006,.026,.09)*smoothstep(.0,.8,wave);
+     sea+=reflection*(.33+.38*ny);
+     sea+=vec3(.069,.18,.48)*smoothstep(.73,.882,wave);
+     sea*=.64+.36*smoothstep(.0,.258,screen.y);
+     gl_FragColor=vec4(sea,1.);
+     #include <colorspace_fragment>
+   }`,
+  });
+  const lake = plane(scene, material, 0, 0, -14, 180, 92);
+  lake.rotation.x = -PI / 2;
+  const mirrorPass = (w, h, scale, pos, target, fov, sx, sy) => {
+    const res = min(0.65 * scale, (low ? 540 : 980) / max(w, h));
+    const width = max(64, Math.floor(w * res)),
+      height = max(64, Math.floor(h * res));
+    if (rt.width !== width || rt.height !== height) rt.setSize(width, height);
+    shoot(mirror, w / h, [pos.x, -pos.y, pos.z], [target.x, -target.y, target.z], fov, sx, 1 - sy);
+    lake.visible = false;
+    engine.setRenderTarget(rt);
+    try {
+      engine.render(scene, mirror);
+    } finally {
+      engine.setRenderTarget(null);
+      lake.visible = true;
+    }
+  };
+  mirrorPass.release = () => rt.dispose();
+  return mirrorPass;
+}
 
 export async function build(scene, cam, engine, low) {
-  const sky = await photo('dawn.webp');
-  scene.background = sky;
-  const rnd = seeded(44);
-  const stone = texture(512, 512, (c, w, h) => {
-    c.fillStyle = '#f4debf';
-    c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 28000; i++) {
-      c.fillStyle = i % 3 ? 'rgba(118,80,77,.12)' : 'rgba(255,255,255,.41)';
-      c.fillRect(rnd() * w, rnd() * h, 0.35 + rnd() * 3, 0.25 + rnd() * 1.5);
-    }
-    for (let i = 0; i < 500; i++) {
-      c.fillStyle = 'rgba(138,96,78,.055)';
-      c.fillRect(rnd() * w, rnd() * h, 5 + rnd() * 32, rnd() * 2);
-    }
-  });
-  stone.wrapS = stone.wrapT = T.RepeatWrapping;
-  const year = texture(
-    1536,
-    390,
-    (c, w, h) => {
-      c.fillStyle = 'black';
-      c.fillRect(0, 0, w, h);
-      c.font = '830 454px NY27Display,Arial, sans-serif';
-      c.textBaseline = 'alphabetic';
-      c.fillStyle = '#fff';
-      c.textAlign = 'center';
-      c.filter = 'blur(3px)';
-      c.scale(1.25, 1);
-      c.fillText('2027', w / 2.5, 350, w * 0.79);
-    },
-    true,
-  );
-  const a = { value: 1 },
-    time = { value: 0 },
-    resolve = { value: 0 },
-    phone = { value: 0 },
-    open = { value: 0 };
-  const ground = new T.ShaderMaterial({
-    uniforms: { art: { value: stone }, date: { value: year }, asp: a, tm: time, turn: resolve, phone, open },
-    vertexShader: `varying vec3 p;void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-    fragmentShader: `
- varying vec3 p;
- uniform sampler2D art,date;
- uniform float asp, tm, turn, phone, open;
- float hash(vec2 p){return fract(sin(dot(p,vec2(41.4,161.1)))*41612.1);}
- void main(){
-  float camD=14.0,dd=max(.02,camD-p.z),h=mix(.936,1.10,phone);
-  float u=(p.x/dd)/(h*asp),v=(2.05/dd)/h;
-  float leftEdge=mix(.38,.108,phone),border=mix(5.18*asp,3.94*asp,phone)+max(p.z,0.)*mix(.48,.08,phone);
-  vec2 joint=p.xz*vec2(.41,.7);
-  vec2 thickness=max(fwidth(joint),vec2(.0001));
-  vec2 d=abs(fract(joint+.5)-.5)/thickness;
-  float seam=1.-smoothstep(0.,.85,min(d.x,d.y));
-  vec3 raw=texture2D(art,p.xz*.37).rgb;
-  vec3 stone=mix(vec3(.64,.58,.57),raw,.68)+.04*hash(floor(joint));
-  stone+=vec3(.27,.19,.072)*exp(-abs(p.x)*.78)*exp(-max(0.,p.z)*.22);
-  stone-=.065*seam;
-  float dist=max(p.z+3.,0.);
-  float band=abs(p.x)/(1.+.137*max(0.,p.z+1.));
-  float pattern=(band-leftEdge)*mix(3.35,6.8,phone)+.18*sin(3.*band-tm*1.6)*(1.-turn);
-  float grain=hash(gl_FragCoord.xy);
-  float softness=clamp(.055+dist*.012+fwidth(pattern)*.43,.01,.43);
-  float stripes=1.-smoothstep(.115,.115+softness,abs(fract(pattern)-.5));
-  stripes*=smoothstep(leftEdge,leftEdge+.24,band);
-  stripes*=mix(.68,.37,turn)*smoothstep(-2.6,-.66,p.z);
-  float top=mix(.167,.17,phone),len=mix(.223,.192,phone);
-  float y=(v-top)/len;
-  float width=mix(.745,.725,phone)+y*mix(.215,.19,phone);
-  vec2 uv=vec2(.5+u/max(.1,width),1.-y);
-  float text=texture2D(date,clamp(uv,0.,1.)).r*turn*(1.-open);
-  stripes*=1.-smoothstep(top-.015,top+.12,v)*turn;
-  float shadow=max(stripes,text*.965);
-  vec3 clr=mix(stone,vec3(.012,.022,.093)+raw*.061,shadow)+.02*(grain-.5);
-  clr+=vec3(.23,.112,.02)*exp(-abs(p.x)*.62-abs(p.z)*.32);
-  float travel=abs(p.x)-border;
-  if(travel>0.||p.z < -2.85)discard;
-  gl_FragColor=vec4(clr,1.);
-  #include <colorspace_fragment>
- }`,
-  });
-  const deck = model(scene, new T.PlaneGeometry(55, 40), ground, 0, 0, 0, false);
-  deck.rotation.x = -PI / 2;
-  const sea = new T.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
+  const time = { value: 0 },
+    gold = goldFinish(time, false),
+    edgeGold = goldFinish(time, true);
+  scene.background = new T.Color(0x010319);
+  const sky = plane(scene, flat(0xffffff, { map: skyline(low) }), 0, 40, -54, 160, 80);
+  const midnight = new T.ShaderMaterial({
     uniforms: { tm: time },
-    vertexShader: `
- varying vec3 p; void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-    fragmentShader: `
- varying vec3 p;uniform float tm;
- void main(){
-  if(p.z< -2.8 && cameraPosition.y<3.)discard;float wave=.5+.24*sin(p.z*95.+sin(15.*p.x+tm*.7)+.5*sin(22.*p.z))+.2*sin(p.z*217.-cos(p.x*10.-tm));
-  vec3 tint=mix(vec3(.14,.23,.42),vec3(.70,.65,.63),wave);
-  float sun=exp(-abs(p.x)*1.3);
-  gl_FragColor=vec4(tint+sun*vec3(.64,.36,.07),.22+.36*wave+.29*sun);
-  #include <colorspace_fragment>
- }`,
+    vertexShader: `varying vec3 wp;varying vec3 N;
+    void main(){vec4 v=modelMatrix*vec4(position,1.);wp=v.xyz;N=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*v;}`,
+    fragmentShader: `varying vec3 wp;varying vec3 N;uniform float tm;
+    void main(){
+      float s=pow(abs(sin(wp.x*2.+wp.z*2.5+tm*.4)),14.);
+      vec3 face=mix(vec3(.001,.006,.026),vec3(.025,.084,.29),s);
+      gl_FragColor=vec4(face+vec3(.024,.03,.043)*max(.0,N.y),1.);
+      #include <colorspace_fragment>
+    }`,
   });
-  const water = model(scene, new T.PlaneGeometry(145, 115), sea, 0, -0.012, -4, false);
-  water.rotation.x = -PI / 2;
-  // Brushed facets pick up the sunrise and a cool northern skylight.
-  const metal = new T.ShaderMaterial({
-    uniforms: { tm: time, turn: resolve },
-    vertexShader: `
- varying vec3 N,pos,local;
- void main(){vec4 p=instanceMatrix*vec4(position,1.);pos=(modelMatrix*p).xyz;
- local=position;N=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);
- gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
-    fragmentShader: `
- varying vec3 N,pos,local; uniform float tm,turn;
- void main(){
- vec3 n=normalize(N);vec3 V=normalize(cameraPosition-pos);
- float side=abs(n.x),top=abs(n.y);
- float gleam=clamp(.46+.52*sin(pos.x*.59+pos.z*.57+2.*n.z-tm*.22)+.19*n.x,0.,1.);
- vec3 base=mix(vec3(.003,.009,.048),vec3(.005,.061,.47),gleam*.88+.1);
- vec3 edge=mix(vec3(.002,.008,.06),vec3(.006,.04,.26),clamp(.19+pos.y*.154,0.,1.));
- vec3 col=mix(edge,base,smoothstep(.35,.85,side));
- float glow=exp(-abs(pos.x)*.46)*(.48+.52*turn);
- float edgeGlow=(1.-smoothstep(.0,.10,abs(abs(local.x)-.5)));
- float stripe=smoothstep(.424,.492,local.z);
- float inward=step(0.,-sign(pos.x)*local.x);
- float specular=pow(max(dot(reflect(-V,n),normalize(vec3(.1,.4,-1.))),0.),8.);
- col+=vec3(.055,.12,.32)*specular;
- col+=vec3(.48,.64,.99)*edgeGlow*stripe*.19;
- col+=vec3(1.,.49,.12)*(inward*edgeGlow*stripe*(.52+2.3*glow)+glow*.46*side);
- col+=vec3(.37,.61,.94)*top*.84+vec3(.018,.041,.08)*smoothstep(.39,.5,local.y);
- col*=.49+.51*smoothstep(-.51,-.42,local.y);
- col*=.40+.36*step(.465,local.z);
- col+=vec3(.18,.45,.76)*smoothstep(.455,.498,local.z)*.115;
- col+=vec3(.77,.34,.087)*glow*.32*smoothstep(.36,.49,local.z);
- col+=.009*fract(sin(dot(floor(gl_FragCoord.xy),vec2(17.13,37.47)))*27348.);
- if(pos.y<-.01)col=mix(col,vec3(.32,.37,.54),.2+min(.7,-pos.y*.36));
- gl_FragColor=vec4(col,1.);
- #include <colorspace_fragment>
- }`,
-  });
-  const count = low ? 112 : 128,
-    row = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1, 4, 1, 4), metal, count);
-  const reflection = new T.InstancedMesh(row.geometry, metal, count);
-  reflection.scale.y = -1;
-  reflection.position.y = -0.03;
-  row.frustumCulled = reflection.frustumCulled = false;
-  scene.add(row, reflection);
-  const temp = new T.Object3D();
-  // Project the low sun between the banks, even when changing camera aspect.
-  const start = vec(4.28, 0.92, 1.6),
-    high = vec(11.5, 18.5, 13.6),
-    target = vec();
-  return ({ t, a: aspect, x, y, exit, portrait }) => {
-    const m = portrait ? 1 : 0,
-      pan = ease(1.34, 3.46, t),
-      drop = ease(3.26, 5.72, t),
-      rot = ease(3.55, 5.85, t),
-      out = ease(0, 1, exit);
-    phone.value = m;
-    resolve.value = ease(4.85, 6.38, t);
-    time.value = t;
-    open.value = out;
-    const F = m ? 1.1 : 0.936;
-    a.value = aspect;
-    const r = 14 * aspect * F;
-    for (let i = 0; i < count; i++) {
-      const s = i < count / 2 ? -1 : 1,
-        j = i % (count / 2),
-        f = j / (m ? 27 : count / 2 - 1);
-      if (f > 1) {
-        temp.position.set(0, -1000, 0);
-        temp.updateMatrix();
-        row.setMatrixAt(i, temp.matrix);
-        reflection.setMatrixAt(i, temp.matrix);
-        continue;
-      }
-      const u = 0.5 - 0.5 * cos(PI * f);
-      const rise = sin(PI * ease(0, 1, f));
-      const hill = powSafe(sin(PI * min(0.999, f * 0.89 + 0.01)), 1.32);
-      const lift = 0.22 * sin(f * 12.2 - t * 1.6 + s) * (0.88 - rot * 0.78);
-      const height = m
-        ? mix(1.12, 4.9, f ** 0.8) + rise * 0.28 + lift
-        : 0.28 + (s < 0 ? 3.38 : 5.95) * hill + lift + 0.22 * rise;
-      const z = m ? -2.83 + 12.28 * f : -1.62 + 0.9 * sin(PI * f * 1.5 + s * 0.4) - 0.62 * f;
-      const spacing = m ? ((0.35 + 3.95 * f) * aspect) / 0.462 : 0.32 + f * (r * 0.54 + 0.25);
-      const xx = s * (spacing + out * (1.6 + f * 3));
-      const swing =
-        sin(t * 2.7 - u * 9.5 + s) * 1.1 * (1 - rot) + (0.22 + 0.16 * cos(f * 6 + t * 0.32) + x * 0.1) * rot;
-      temp.position.set(xx, max(height, 0.025) / 2, z);
-      temp.rotation.set(0, s * (swing + (m ? 0.38 : 0.12) + out * 1.1), 0);
-      temp.scale.set(m ? 0.087 : max(0.048, r * 0.0052), max(0.025, height), m ? 0.26 : 0.53);
-      if (!m && aspect < 1.3) temp.position.x += s * (1 - drop) * (1.7 * f);
-      temp.updateMatrix();
-      row.setMatrixAt(i, temp.matrix);
-      reflection.setMatrixAt(i, temp.matrix);
-    }
-    row.instanceMatrix.needsUpdate = reflection.instanceMatrix.needsUpdate = true;
-    const origin = start.clone().lerp(high, pan);
-    origin.x += min(1.7, t) * 0.38;
-    if (m) origin.x *= 0.43;
-    const end = vec(x * 0.24 * (1 - out), 2.05 - 0.1 * y - 0.62 * out, 14 - 16.5 * out);
-    origin.lerp(end, drop);
-    target
-      .set(m ? 1.3 : 3.22 + t * 0.41, 1.04, -1.48)
-      .lerp(vec(0, 1, 0), pan)
-      .lerp(vec(-x * 0.05 * (1 - out), end.y, -3 - out * 5), drop);
-    const sy = m ? 0.49 : 0.511;
-    shoot(
-      cam,
-      aspect,
-      origin.toArray(),
-      target.toArray(),
-      mix(43, (Math.atan(F * 0.5) * 360) / PI, drop),
-      0.5,
-      mix(0.5, sy, drop),
+  const stage = group(scene);
+  const lit = flat(0xffdc91),
+    bronze = flat(0x93541e);
+  for (const [d, y, h, mat] of [
+    [4.66, 0.078, 0.15, midnight],
+    [4.63, 0.164, 0.025, lit],
+    [4.51, 0.225, 0.102, bronze],
+    [4.5, 0.28, 0.031, lit],
+    [4.38, 0.35, 0.134, midnight],
+    [4.36, 0.424, 0.017, lit],
+    [4.27, 0.443, 0.028, midnight],
+  ]) {
+    const p = cylinder(stage, mat, 0, y, 0, d, h, 144);
+    p.scale.z = 0.307;
+  }
+  const pieces = [...'2027'].map((c) => buildNumeral(scene, c, gold, edgeGold));
+  const xPositions = [-3.03, -0.95, 1.139, 3.078];
+  const floats = [];
+  for (const [d, x, y] of [
+    [0, -0.74, 0.35],
+    [1, 0.39, 1.18],
+    [2, 0.73, -0.39],
+    [3, 0.72, 1.22],
+    [2, -0.69, 1.088],
+    [0, 0.83, -1.03],
+  ]) {
+    const light = halo(pieces[d], 0xffe2a0, 1.1, true);
+    light.position.set(x, y, 0.392);
+    floats.push(light);
+  }
+
+  // Parallel walls of cobalt fins fold out into the wings of the stage.
+  const fins = new T.InstancedMesh(
+    new T.BoxGeometry(1, 1, 1),
+    new T.ShaderMaterial({
+      uniforms: { tm: time },
+      vertexShader: `varying vec3 local,world;varying float angle;
+    void main(){vec4 v=instanceMatrix*vec4(position,1.);
+    local=position;world=v.xyz;angle=instanceMatrix[0].z;
+    gl_Position=projectionMatrix*viewMatrix*v;}`,
+      fragmentShader: `
+    varying vec3 local,world;varying float angle;uniform float tm;
+    void main(){
+      float u=local.x*sign(world.x);
+      float line=1.-smoothstep(.007,.025,abs(u+.47));
+      float riff=.5+.5*sin(local.y*3.+world.x*1.2+world.z*.59+tm*2.+angle);
+      float flash=pow(riff,4.);
+      float gold=(line+.16*exp(-10.*(u+.5)))*(.36+1.3*flash);
+      vec3 col=vec3(.003,.009,.04)+vec3(.008,.073,.39)*(.18+flash);
+      col+=vec3(.022,.093,.42)*smoothstep(.48,.5,abs(local.z))*(.08+.36*flash);
+      col+=vec3(.775,.384,.088)*smoothstep(.462,.5,abs(local.x))*(.23+flash);
+      col+=vec3(1.,.61,.21)*gold*(1.-smoothstep(.08,.15,abs(u+.47)))+vec3(.06,.28,.86)*smoothstep(.475,.5,local.y);
+      gl_FragColor=vec4(col,1.);
+      #include <colorspace_fragment>
+    }`,
+    }),
+    76,
+  );
+  fins.frustumCulled = false;
+  scene.add(fins);
+  const dummy = new T.Object3D();
+
+  // Light trails have individually timed, tapering heads. Both paths converge
+  // on the first numeral lift, so the fireworks have a visible point of origin.
+  const pen = Array.from({ length: 2 }, (_, j) => {
+    const n = 226,
+      q = new Float32Array(n * 3),
+      g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(q, 3));
+    const streak = new T.Points(
+      g,
+      new T.PointsMaterial({
+        size: 0.038,
+        color: j ? 0x6deaff : 0xffbe4d,
+        depthWrite: false,
+        transparent: true,
+        blending: T.AdditiveBlending,
+      }),
     );
-    const repeatX = min(1, aspect / 1.5),
-      repeatY = m ? 0.95 : 0.933;
-    sky.repeat.set(repeatX, repeatY);
-    sky.offset.set((1 - repeatX) / 2, 0.178 - (1 - (sy + 0.098 - 0.08 * out)) * repeatY);
+    streak.frustumCulled = false;
+    scene.add(streak);
+    const tip = halo(scene, j ? 0x7fddff : 0xffb35d, 1.67, true);
+    return { streak, tip, n, q };
+  });
+  const sparks = shells(scene, low, [
+    [4.28, 5.35, -0.34, 0.225, 0.187, 0xffba51, 0xffedbc],
+    [4.8, 6.23, 0.35, 0.19, 0.173, 0x57a9ff, 0xffefca],
+    [6.06, 6.04, -0.336, 0.208, 0.207, 0xff9121, 0xffe09b],
+    [6.24, 6.82, 0.327, 0.22, 0.22, 0xffaa2e, 0xffe9aa],
+    [6.43, 4.62, -0.449, 0.316, 0.114, 0x0768ff, 0x56cdff],
+    [6.67, 5.45, 0.43, 0.307, 0.131, 0x217aff, 0x6ccfff],
+    [7.36, 6.08, -0.196, 0.065, 0.128, 0xffae4a, 0xffe29f],
+    [8.23, 5.91, 0.215, 0.125, 0.16, 0xf5b45c, 0xfff3d1],
+  ]);
+  const washes = [];
+  for (const side of [-1, 1]) {
+    const glow = halo(scene, 0x185cea, 13);
+    glow.position.set(4.5 * side, 2.4, -4.58);
+    const foot = halo(scene, 0xff9121, 3.46);
+    foot.position.set(3.83 * side, 0.73, -1.01);
+    washes.push(glow, foot);
+  }
+  // Tapered spark fountains on either side of the final landing.
+  const n = low ? 240 : 500,
+    positions = new Float32Array(n * 3);
+  const fountain = new T.BufferGeometry();
+  fountain.setAttribute('position', new T.BufferAttribute(positions, 3));
+  const spray = new T.Points(
+    fountain,
+    new T.PointsMaterial({
+      size: 0.031,
+      color: 0xffce72,
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    }),
+  );
+  scene.add(spray);
+  spray.frustumCulled = false;
+  const random = seeded(89),
+    grains = Array.from({ length: n }, () => [random(), random(), random()]);
+  const paper = scatter(scene, cam, low, 'gold', 5.03);
+  const mirrorPass = waterSurface(scene, engine, low, time);
+  const frame = ({ t, x, y, w, h, scale, a, portrait: m, exit }) => {
+    time.value = t;
+    const out = ease(0, 1, exit),
+      reveal = ease(1.17, 3.55, t),
+      land = ease(3.22, 5.73, t),
+      flight = ease(0, 3.34, t);
+    const fovEnd = (360 / PI) * Math.atan(max(7.1, (m ? 9.52 : 11.94) / a) / 24);
+    const pos = vec(0.66 * cos(t * 1.72), 0.57 + 0.13 * sin(t * 2.8), 20 - 10.81 * flight)
+      .lerp(vec(-4.17, 3.66, 9.96), reveal)
+      .lerp(
+        vec(
+          0.76 + 0.61 * x + 0.45 * sin(t * 0.58),
+          1.18 + 0.2 * y + 0.095 * sin(t * 1.02),
+          12 + 0.24 * cos(t * 0.9),
+        ),
+        land,
+      )
+      .lerp(vec(-0.964, 1.7, -0.41), out);
+    const target = vec(0, 0.98, 11.97 - 10.7 * flight)
+      .lerp(vec(0, 0.96, 0), reveal)
+      .lerp(vec(0, 1.79, 0), land)
+      .lerp(vec(-0.95, 1.68, -2.7), out);
+    const fov = mix(mix(m ? 63 : 47, m ? max(49, fovEnd) : 45, reveal), fovEnd, land);
+    const sy = 0.5 + (m ? 0.027 : 0.023) * land * (1 - out);
+    shoot(cam, a, pos.toArray(), target.toArray(), fov, 0.5, sy);
+    sky.position.x = pos.x * 1.1;
+    const spread = 2 * Math.tan((fovEnd * PI) / 360);
+    const peak = (12 + 8.2) * spread;
+    const refSize = min(h, w * 1.36) * scale;
+    sparks(t, w, h, refSize, (sx, top, r, i) => {
+      const depth = 20.2 + i * 0.322;
+      const height = depth * spread;
+      return [
+        sx * a * height * (m ? 1.078 : 1.035),
+        1.95 + (0.535 - (m ? (i < 6 ? 0.294 + 0.035 * (i % 2) + 0.043 * (i > 3) : 0.085) : top)) * height,
+        -8.2 - 0.322 * i,
+        r * min(peak, peak * a * 0.93),
+      ];
+    });
+
+    for (let i = 0; i < 76; i++) {
+      const sign = i % 2 ? 1 : -1,
+        j = Math.floor(i / 2),
+        k = j / 37;
+      const turn = ease(0.68 + k * 0.92, 2.47 + k * 0.87, t);
+      const rise = mix(3.9 + 1.21 * cos(k * 8 + t * 2.4), 0.25 + 1.35 * k * k + sin(PI * k) * 0.18, turn);
+      dummy.position.set(
+        sign * mix(1.05 + 0.45 * cos(k * 12 + t * 3), 4.6 + 7.64 * k + out * 4.2, turn),
+        rise / 2,
+        16.78 - 18.8 * k - (17.1 - 17 * k) * turn,
+      );
+      dummy.rotation.set(
+        0.0,
+        sign * (0.16 + 0.69 * sin(t * 1.68 + k * 11) * (1 - turn) + turn * 0.49),
+        sign * (-0.38 * turn - 0.41 * sin(PI * turn)),
+      );
+      dummy.scale.set(mix(0.184, 0.092, turn), rise, 0.425);
+      dummy.updateMatrix();
+      fins.setMatrixAt(i, dummy.matrix);
+    }
+    fins.instanceMatrix.needsUpdate = true;
+    stage.visible = t > 1.25;
+    stage.scale.set(1, 0.015 + 0.985 * ease(1.48, 2.57, t), 1);
+    for (const [i, d] of pieces.entries()) {
+      const dt = t - 2.18 - 0.42 * i;
+      const u = ease(0, 1.36, dt),
+        r = Math.max(0, dt - 1.36);
+      const scale = max(0.0001, u);
+      d.visible = u > 0.001;
+      d.scale.setScalar(scale);
+      const hop = 0.14 * sin(12 * r) * Math.exp(-4.1 * r);
+      d.position.set(
+        xPositions[i] + (1 - u) * 1.82,
+        0.49 + scale * (1.25 + 0.96 * sin(PI * u)) + hop,
+        0.82 * (1 - u),
+      );
+      d.rotation.set(0.39 * (1 - u), -1.55 * (1 - u) + 0.028 * sin(i * 1.68 + t) * u, 0.25 * (1 - u));
+    }
+    for (const [i, s] of floats.entries()) {
+      s.material.opacity = Math.pow(max(0, cos(t * 2.68 + i * 1.94)), 13) * land * 0.93;
+      s.material.rotation = 0.34 * sin(i + t);
+    }
+    for (const [j, ff] of pen.entries()) {
+      const v = ease(1.72, 2.87, t);
+      ff.tip.visible = ff.streak.visible = v < 1;
+      if (v >= 1) continue;
+      ff.tip.material.opacity = 1 - v;
+      ff.streak.material.opacity = 0.94 * (1 - v);
+      for (let i = 0; i < ff.n; i++) {
+        const p = i / ff.n,
+          delay = t - p * 0.79;
+        const z = 16.79 - 15.7 * ease(-0.06, 2.7, delay);
+        const xx = (j ? 1 : -1) * (0.57 * sin(delay * 4 + 0.35) + 0.12) * (0.86 + v);
+        const yy = 0.82 + 0.35 * cos(delay * 4 + j * PI) + v * 0.94;
+        ff.q.set([xx + 0.092 * p * sin(i * 12), yy + 0.083 * p * sin(i * 3.2), z], 3 * i);
+        if (!i) ff.tip.position.set(xx, yy, z);
+      }
+      ff.streak.geometry.attributes.position.needsUpdate = true;
+    }
+    for (const [i, s] of washes.entries())
+      s.material.opacity = (i % 2 ? 0.71 : 0.52) * reveal * (0.79 + 0.2 * cos(t * 3 + i));
+    const launch = t - 4.84;
+    spray.visible = launch > 0;
+    if (spray.visible) {
+      const power = 1 - ease(1.8, 3.55, launch) + 0.3 * ease(2, 3.9, launch);
+      for (let i = 0; i < n; i++) {
+        const [age, side, dist] = grains[i],
+          a = (age + launch * 1.11) % 1;
+        const sign = i % 2 ? 1 : -1;
+        positions[i * 3] = sign * (4.22 + (-0.55 + 1.83 * side) * a * power);
+        positions[i * 3 + 1] =
+          (0.37 + power * dist * 2.45 * (1 - (1 - a * 1.6) ** 2)) * ease(0, 0.38, launch);
+        positions[i * 3 + 2] = -0.4 + sin(i) * 0.37 * a;
+      }
+      fountain.attributes.position.needsUpdate = true;
+      spray.material.opacity = power;
+    }
+    paper(t, exit, a);
+    mirrorPass(w, h, scale, pos, target, fov, 0.5, sy);
   };
-}
-function powSafe(v, k) {
-  return Math.pow(max(0.0001, v), k);
+  frame.release = mirrorPass.release;
+  return frame;
 }

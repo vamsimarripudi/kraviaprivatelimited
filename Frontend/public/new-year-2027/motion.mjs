@@ -199,7 +199,9 @@ export async function stage(canvas, build, low) {
   engine.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(38, 1, 0.035, 160);
+  let frame;
   const release = () => {
+    frame?.release?.();
     dispose(scene);
     engine.resetState();
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
@@ -207,7 +209,7 @@ export async function stage(canvas, build, low) {
     engine.dispose();
   };
   try {
-    const frame = await build(scene, camera, engine, low);
+    frame = await build(scene, camera, engine, low);
     let lastW = 0,
       lastH = 0,
       quality = 0;

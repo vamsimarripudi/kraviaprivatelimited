@@ -51,12 +51,15 @@ dialog::backdrop {
   --orange: #ff560e;
 }
 .company {
-  --ink: #07173e;
-  --base: #edddd3;
+  --ink: #fff6de;
+  --base: #020822;
   --ui: #fff;
 }
-.company.settled {
-  --ui: var(--ink);
+.company .bar,
+.company.settled .bar {
+  text-shadow:
+    0 2px 12px #020a29,
+    0 1px 4px #030a27;
 }
 canvas,
 picture,
@@ -249,24 +252,32 @@ button svg {
 .company .hero {
   align-items: center;
   justify-content: space-between;
-  padding: 14.2cqh 0 2.6cqh;
+  padding: 13.5cqh 0 6.1cqh;
 }
 .company h1 {
-  font-weight: 465;
-  font-size: min(4.25cqw, 6.9cqh);
-  line-height: 1.12;
+  font:
+    520 min(7.3cqw, 10cqh)/0.98 NY27Serif,
+    Georgia,
+    serif;
   margin: 0;
-  letter-spacing: 0.028em;
+  text-align: center;
+  color: #fff8ea;
+  text-shadow:
+    0 2px 7px #071539,
+    0 0 19px #061231,
+    0 2px 37px #07123a;
+  letter-spacing: -0.034em;
 }
 .company #action {
-  padding: 0.19em 0 0.12em;
-  border-bottom: 1.5px solid;
-  border-radius: 0;
-  background: transparent;
-  color: var(--ink);
-  font-size: clamp(15px, min(2.1cqw, 3.2cqh), 37px);
-  font-weight: 540;
-  letter-spacing: -0.01em;
+  padding: 0.73em 1.53em;
+  border: 1px solid #fffaed;
+  gap: 0.56em;
+  background: linear-gradient(178deg, #fffaf0, #ffe4ad);
+  color: #071330;
+  box-shadow: 0 2px 18px #0814337a;
+  font-size: clamp(15px, min(1.63cqw, 2.57cqh), 28px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 .sr {
   position: absolute;
@@ -296,8 +307,7 @@ button svg {
 .tools button:focus-visible {
   background: #ffffff42;
 }
-.school.bright .tools,
-.company.settled .tools {
+.school.bright .tools {
   background: #ffffff70;
 }
 .still .tools,
@@ -386,14 +396,17 @@ button svg {
   padding: 0.56em 1.4em;
 }
 .mobile.company .hero {
-  padding-top: 15cqh;
+  padding-top: 12.1cqh;
 }
 .mobile.company h1 {
-  font-size: min(8.4cqw, 4.45cqh);
-  letter-spacing: 0;
+  font-size: min(15.3cqw, 7.82cqh);
+  line-height: 0.91;
+  max-width: 5em;
+  letter-spacing: -0.039em;
 }
 .mobile.company #action {
-  font-size: min(5.45cqw, 2.75cqh);
+  font-size: min(4.55cqw, 2.47cqh);
+  bottom: max(11cqh, calc(6cqh + env(safe-area-inset-bottom)));
 }
 @container (max-height:640px) and (max-aspect-ratio:99/100) {
   .mobile .tools button {
@@ -417,7 +430,7 @@ button svg {
     font-size: 14px;
   }
   .company .hero {
-    padding: 14.5cqh 0 1.6cqh;
+    padding: 14.5cqh 0 3.6cqh;
   }
   .company #action {
     min-height: 32px;
@@ -431,5 +444,89 @@ button svg {
   button:hover,
   button:active {
     transform: none;
+  }
+}
+
+.company .tools {
+  background: #03133480;
+  box-shadow: 0 0 0 1px #ffffff29 inset;
+  color: white;
+}
+.company.mobile .tools {
+  bottom: max(2.2cqh, env(safe-area-inset-bottom));
+}
+.mobile .tools button {
+  width: 42px;
+}
+.company .brand img {
+  border-radius: 0.24em;
+}
+.company .brand {
+  font-weight: 630;
+}
+#pop svg {
+  stroke-width: 1.8;
+}
+canvas,
+.settled canvas {
+  cursor: crosshair;
+}
+#surprise {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.portfolio .hero p {
+  font-size: clamp(16px, min(1.83cqw, 3.21cqh), 32px);
+  font-weight: 620;
+  color: #ff853d;
+}
+.portfolio.mobile .hero p {
+  font-size: min(4.29cqw, 2.48cqh);
+}
+@container (min-aspect-ratio:99/100) and (max-width:650px) {
+  .company #action {
+    font-size: 14px;
+    padding: 0.52em 1.08em;
+  }
+  .tools button {
+    height: 33px;
+    width: 33px;
+  }
+  .tools {
+    bottom: 1.2cqh;
+    right: 1.2cqw;
+  }
+}
+@container (min-aspect-ratio:99/100) and (max-width:455px) {
+  .company .tools {
+    bottom: 1.3cqh;
+    right: 50%;
+    transform: translateX(50%);
+  }
+  .company .hero #action {
+    margin-bottom: 8cqh;
+    min-height: 35px;
+  }
+}
+
+.new-year {
+  white-space: nowrap;
+}
+.mobile .new-year {
+  display: block;
+}
+.company.mobile .hero h1 {
+  max-width: 100%;
+  text-shadow:
+    0 2px 13px #000823,
+    0 0 25px #010920;
+}
+.company.mobile .bar {
+  font-size: clamp(15px, min(4.5cqw, 2.4cqh), 22px);
+}
+@container (max-width:354px) and (max-aspect-ratio:99/100) {
+  .mobile.company .brand {
+    font-size: 11px;
   }
 }
