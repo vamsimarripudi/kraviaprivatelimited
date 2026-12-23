@@ -69,6 +69,73 @@ const soundEvents = school
         [5.4, 523],
         [6.1, 659],
       ];
+// These frames come from the same camera timeline as the live WebGL scene.
+// Only browsers without WebGL 2 request this path. Keep a short look-ahead
+// window so a phone never has to decode the entire sequence at once.
+async function framePlayer(canvas) {
+  const context = canvas.getContext('2d', { alpha: false });
+  if (!context) throw Error('Canvas unavailable');
+  const images = new Map();
+  let tall = matchMedia('(max-aspect-ratio: 99/100)').matches;
+  let previous = -1;
+  function request(part) {
+    if (!images.has(part)) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = href(
+        part === 6 ? (tall ? 'portrait.webp' : 'landscape.webp') : (tall ? 'tall' : 'wide') + part + '.webp',
+      );
+      images.set(part, img);
+    }
+    return images.get(part);
+  }
+  const first = request(0);
+  request(1);
+  await first.decode();
+  return {
+    release() {
+      images.clear();
+    },
+    render({ w, h, t, exit }) {
+      const portrait = w < h * 0.99;
+      if (tall !== portrait) {
+        tall = portrait;
+        images.clear();
+        previous = -1;
+      }
+      const frame = exit > 0 ? 90 + Math.min(17, Math.floor(exit * 18)) : t >= 7.5 ? 108 : Math.floor(t * 12);
+      if (frame === previous) return;
+      const part = Math.floor(frame / 18);
+      const needed = part === 6 ? [6, 5] : part === 5 ? [5] : part === 4 ? [4, 5, 6] : [part, part + 1];
+      for (const key of images.keys()) if (!needed.includes(key)) images.delete(key);
+      for (const key of needed) request(key);
+      const img = images.get(part);
+      if (!img.complete) return;
+      if (!img.naturalWidth) throw Error('Frame missing');
+      const cols = part === 6 ? 1 : tall ? 3 : 6,
+        rows = part === 6 ? 1 : 18 / cols;
+      const width = img.naturalWidth / cols,
+        height = img.naturalHeight / rows;
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      const tile = frame % 18;
+      context.drawImage(
+        img,
+        (tile % cols) * width,
+        Math.floor(tile / cols) * height,
+        width,
+        height,
+        0,
+        0,
+        width,
+        height,
+      );
+      previous = frame;
+    },
+  };
+}
 class Show extends HTMLElement {
   connectedCallback() {
     const host = this,
@@ -316,13 +383,24 @@ class Show extends HTMLElement {
       let next = null;
       if (!prefersStill()) {
         try {
-          const [{ stage }, { build }] = await Promise.all([
-            import('./motion.mjs'),
-            import('./scene.mjs'),
-            typeset,
-          ]);
-          if (current !== serial) return;
-          next = await stage(canvas, build, low);
+          if (
+            canvas.getContext('webgl2', {
+              alpha: false,
+              antialias: true,
+              powerPreference: 'default',
+              preserveDrawingBuffer: false,
+            })
+          ) {
+            const [{ stage }, { build }] = await Promise.all([
+              import('./motion.mjs'),
+              import('./scene.mjs'),
+              typeset,
+            ]);
+            if (current !== serial) return;
+            next = await stage(canvas, build, low);
+          } else {
+            next = await framePlayer(canvas);
+          }
         } catch (error) {
           console.warn('Using the still celebration', error);
         }
