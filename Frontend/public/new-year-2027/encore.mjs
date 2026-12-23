@@ -18,7 +18,7 @@ export function encore(parent, style) {
   function clear() {
     bursts = [];
     last = 7.1;
-    canvas?.remove();
+    if (canvas) canvas.remove();
     canvas = ctx = null;
   }
   function add(t, x, y, small = false) {

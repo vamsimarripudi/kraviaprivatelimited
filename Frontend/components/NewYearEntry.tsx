@@ -10,11 +10,13 @@ const tag = 'midnight-show-2027';
 
 function phase() {
   if (location.pathname !== '/' || location.hash) return 'off';
-  const host = location.hostname;
-  const review = host.endsWith('.vercel.app') || host === 'localhost' || host === '127.0.0.1';
-  if (review && new URLSearchParams(location.search).get('celebrate') === '2027') return 'review';
+  if (new URLSearchParams(location.search).get('celebrate') === '2027') return 'review';
   const now = Date.now();
-  if (now < start || now >= end) return 'off';
+  if (now < start || now >= end) {
+    // Skip the blocking welcome on a television, even with storage disabled.
+    if (document.documentElement.hasAttribute('data-tv')) return 'plain';
+    return 'off';
+  }
   if (now < midnight) return 'countdown';
   return now < quiet ? 'live' : 'quiet';
 }
@@ -44,6 +46,7 @@ const initial = () => 'off';
 export function NewYearEntry({ children }: { children: ReactNode }) {
   const mode = useSyncExternalStore(subscribe, phase, initial);
   useEffect(() => {
+    if (mode === 'plain' || document.querySelector('[data-show-fallback]')) return;
     if (mode === 'off' || !window.customElements || !window.HTMLDialogElement) return;
     const element = document.createElement(tag);
     element.dataset.mode = mode;
@@ -52,7 +55,7 @@ export function NewYearEntry({ children }: { children: ReactNode }) {
       const script = document.createElement('script');
       script.type = 'module';
       script.dataset.midnight2027 = '';
-      script.src = '/new-year-2027/main.mjs';
+      script.src = '/new-year-2027/main.mjs?v=2';
       script.onerror = () => script.remove();
       document.head.append(script);
     }

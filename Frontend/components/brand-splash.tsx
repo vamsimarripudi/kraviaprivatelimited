@@ -27,10 +27,13 @@ function StandardSplash() {
 
   useEffect(() => {
     if ((pathname === "/products/yukta" || pathname === "/products/vorio")) return;
-    const seen = sessionStorage.getItem("kravia-entry-seen");
+    let seen = false;
+    try { seen = sessionStorage.getItem("kravia-entry-seen") === "true"; } catch { /* Storage is optional. */ }
     const timer = window.setTimeout(() => {
-      if (!seen) sessionStorage.setItem("kravia-entry-seen", "true");
       setVisible(false);
+      if (!seen) {
+        try { sessionStorage.setItem("kravia-entry-seen", "true"); } catch { /* Browsing can continue. */ }
+      }
     }, seen ? 0 : (reducedMotion ? 250 : 1650));
     return () => window.clearTimeout(timer);
   }, [reducedMotion, pathname]);

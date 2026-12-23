@@ -1,0 +1,229 @@
+/* Preserve normal layouts. These rules cover TV focus, old length units and
+   the readable public page when an application module cannot start. */
+html[data-tv] a:focus,
+html[data-tv] button:focus,
+html[data-tv] summary:focus {
+  outline: 3px solid #0575ed !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 8px #fff !important;
+}
+html[data-tv] body {
+  overflow-x: hidden;
+}
+html[data-tv] img {
+  max-width: 100%;
+}
+html[data-reading],
+html[data-reading] body {
+  height: auto !important;
+  overflow-y: auto !important;
+  overflow-x: hidden;
+}
+html[data-reading] .unavailable-content {
+  display: none !important;
+}
+#reading-page,
+#reading-page * {
+  box-sizing: border-box;
+}
+#reading-page {
+  min-height: 100vh;
+  font:
+    18px/1.5 Arial,
+    sans-serif;
+  overflow-wrap: break-word;
+}
+#reading-page header,
+#reading-page nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+#reading-page header {
+  margin: auto;
+  padding: 3vh 5vw;
+  position: relative;
+  z-index: 2;
+}
+#reading-page img {
+  height: 46px;
+  width: auto;
+  max-width: 56vw;
+  object-fit: contain;
+}
+#reading-page nav a {
+  color: inherit;
+  font-size: 1em;
+  margin: 0.4em 0.8em;
+}
+#reading-page main {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: 78vh;
+  padding: 4vh 6vw 9vh;
+  text-align: center;
+}
+#reading-page h1 {
+  font:
+    700 6.3vw/1.04 Arial,
+    sans-serif;
+  letter-spacing: -0.05em;
+  margin: 0.26em 0;
+  color: inherit;
+}
+#reading-page p {
+  font-size: 1.2em;
+  margin: 0 0 1.1em;
+  max-width: 32em;
+  color: inherit;
+}
+#reading-page small {
+  text-transform: uppercase;
+  font-size: 0.74em;
+  letter-spacing: 0.12em;
+}
+#reading-page main a {
+  display: inline-block;
+  background: #fff;
+  color: #101727;
+  padding: 0.76em 1.4em;
+  margin: 0.4em;
+  border-radius: 2em;
+  font-weight: bold;
+  text-decoration: none;
+}
+#reading-page main a + a {
+  border: 1px solid currentColor;
+  color: inherit;
+  background: transparent;
+}
+@media (min-width: 1860px) {
+  #reading-page {
+    font-size: 1.28vw;
+  }
+}
+@media (max-width: 760px) {
+  #reading-page {
+    font-size: 16px;
+  }
+  #reading-page nav {
+    width: 100%;
+    margin-top: 0.5em;
+  }
+  #reading-page nav a {
+    font-size: 0.92em;
+    margin: 4px;
+  }
+  #reading-page h1 {
+    font-size: 10vw;
+  }
+  #reading-page p {
+    font-size: 1em;
+  }
+}
+#reading-page {
+  background: radial-gradient(ellipse at center, #142941, #06101f);
+  color: #f1f7fb;
+}
+#reading-page h1 {
+  font-weight: 500;
+}
+#reading-page h1 span {
+  color: #d5d8ff;
+}
+/* A failed hydration must not leave the loading layer above the server HTML. */
+@keyframes kravia-open-page {
+  to {
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+body .brand-splash {
+  animation: kravia-open-page 0.01s 4.5s forwards;
+}
+html[data-tv] .brand-splash,
+html[data-readable] .brand-splash,
+html[data-reading] .brand-splash {
+  display: none !important;
+}
+html[data-readable] #main-content [style*='opacity:0'],
+html[data-readable] #main-content [style*='opacity: 0'] {
+  opacity: 1 !important;
+  transform: none !important;
+  filter: none !important;
+}
+@supports not (height: 100svh) {
+  html .nav-wrap {
+    top: 14px;
+    left: 0;
+    right: 0;
+    max-width: 100%;
+  }
+  html .nav-wrap nav[aria-label='Main navigation'] {
+    width: 94%;
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+  html .nav-wrap img {
+    height: auto;
+    max-width: 132px;
+  }
+  html #main-content section[aria-labelledby='home-title'] {
+    display: flex;
+    align-items: stretch;
+    min-height: 100vh;
+    overflow: hidden;
+    background: #06101e;
+    color: #f1f7fb;
+    padding: 90px 0 16px;
+  }
+  #main-content [aria-labelledby='home-title'] > div[aria-hidden] {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+  }
+  #main-content [aria-labelledby='home-title'] > div:last-child {
+    width: 92%;
+    max-width: 1320px;
+    margin: 0 auto;
+  }
+  #main-content [aria-labelledby='home-title'] > div:last-child > div:first-child {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 16px 0;
+  }
+  #main-content #home-title {
+    font:
+      500 5.4vw/1.06 Arial,
+      sans-serif;
+    letter-spacing: -0.06em;
+    margin: 0.22em auto;
+  }
+  #main-content [aria-labelledby='home-title'] p {
+    margin: 7px auto;
+    max-width: 570px;
+  }
+  #main-content [aria-labelledby='home-title'] a {
+    margin: 6px;
+  }
+  #main-content [aria-labelledby='home-title'] img {
+    max-width: 100%;
+  }
+  #main-content section:not([aria-labelledby='home-title']) {
+    max-width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  @media (max-width: 760px) {
+    #main-content #home-title {
+      font-size: 10vw;
+    }
+  }
+}

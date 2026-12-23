@@ -85,7 +85,7 @@ export function soundtrack(site, time, failed) {
     volume.gain.value = 0.29;
     source.buffer = tap;
     source.connect(volume);
-    const pan = ctx.createStereoPanner?.();
+    const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
     if (pan) {
       pan.pan.value = Math.max(-0.62, Math.min(0.62, (x - 0.5) * 1.24));
       volume.connect(pan);
@@ -94,7 +94,7 @@ export function soundtrack(site, time, failed) {
     source.onended = () => {
       source.disconnect();
       volume.disconnect();
-      pan?.disconnect();
+      if (pan) pan.disconnect();
     };
     source.start();
   }

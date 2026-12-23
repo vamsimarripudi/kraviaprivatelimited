@@ -530,3 +530,220 @@ canvas,
     font-size: 11px;
   }
 }
+
+/* A show fills the viewport. Older engines lack container units, inset,
+   clamp(), flex gap and :focus-visible, so provide equivalent TV sizing. */
+@supports not (width: 1cqw) {
+  dialog,
+  canvas,
+  picture,
+  picture img,
+  .hero,
+  #surprise {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+  }
+  dialog {
+    height: 100vh;
+    width: 100vw;
+  }
+  .hero {
+    padding-left: 4.6vw;
+    align-items: flex-start;
+  }
+  .hero p {
+    font-size: 2.5vw;
+  }
+  .hero h1 {
+    font-size: 7.9vw;
+  }
+  #action {
+    font-size: 2.1vw;
+  }
+  .bar {
+    top: 2.5vh;
+    left: 3.1vw;
+    right: 3.1vw;
+    bottom: auto;
+    font-size: 1.8vw;
+  }
+  .brand img {
+    margin-right: 0.45em;
+  }
+  .company .bar {
+    font-size: 1.6vw;
+  }
+  .tools {
+    bottom: 2.8vh;
+    right: 3vw;
+  }
+  #dock {
+    bottom: 18px;
+  }
+  .portfolio .hero {
+    padding: 3.8vh 0 0 4.3vw;
+  }
+  .portfolio .hero p {
+    font: 600 1.8vw/1.1 monospace;
+  }
+  .portfolio .hero h1 {
+    font-size: 8.5vw;
+  }
+  .portfolio #action {
+    font-size: 2vw;
+  }
+  .company .hero {
+    padding: 13.5vh 0 6.1vh;
+    align-items: center;
+  }
+  .company .hero h1 {
+    font:
+      520 9.6vh/0.98 NY27Serif,
+      Georgia,
+      serif;
+  }
+  .company #action {
+    font-size: 1.5vw;
+  }
+  .mobile .bar {
+    top: 2vh;
+    left: 5vw;
+    right: 5vw;
+    font-size: 4vw;
+  }
+  .mobile .hero {
+    align-items: center;
+    padding: 9vh 0 0;
+  }
+  .mobile .hero p {
+    font-size: 5.6vw;
+  }
+  .mobile .hero h1 {
+    font-size: 15.6vw;
+  }
+  .mobile #action {
+    bottom: 9vh;
+    font-size: 4.5vw;
+  }
+  .mobile .tools {
+    bottom: 1.5vh;
+    right: 50%;
+  }
+  .mobile.portfolio .hero {
+    padding: 11vh 0 0 8vw;
+    align-items: flex-start;
+  }
+  .mobile.portfolio .hero p {
+    font-size: 4vw;
+  }
+  .mobile.portfolio #action {
+    transform: translateX(-50%);
+  }
+  .mobile.company .hero {
+    padding-top: 13vh;
+  }
+  .mobile.company .hero h1 {
+    font-size: 14vw;
+  }
+  .mobile.company #action {
+    bottom: 11vh;
+  }
+  @media (min-aspect-ratio: 2/1) {
+    .hero h1,
+    .portfolio .hero h1 {
+      font-size: 14vh;
+    }
+    .hero p,
+    .portfolio .hero p {
+      font-size: 3.5vh;
+    }
+    #action,
+    .portfolio #action,
+    .company #action {
+      font-size: 3.5vh;
+      min-height: 32px;
+    }
+  }
+}
+dialog.tv .bar {
+  top: 4.4vh;
+  left: 4.8vw;
+  right: 4.8vw;
+}
+dialog.tv .tools {
+  bottom: 4.7vh;
+  right: 4.8vw;
+}
+dialog.tv .tools button,
+#dock.tv button {
+  height: 5.5vh;
+  min-height: 42px;
+}
+dialog.tv .tools button {
+  width: 5.5vh;
+  min-width: 42px;
+  font-size: 2.35vh;
+}
+#dock.tv {
+  bottom: 4.7vh;
+  right: 4.8vw;
+  font-size: 2.1vh;
+}
+#dock.tv #dismiss {
+  width: 5.5vh;
+}
+dialog.tv button:focus,
+#dock.tv button:focus {
+  outline: 3px solid white;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 8px #1558a2;
+}
+@media (min-width: 2400px) {
+  .tv .bar,
+  .company.tv .bar {
+    font-size: 1.5vw;
+  }
+  .tv #action {
+    font-size: 1.9vw;
+  }
+  .company.tv #action {
+    font-size: 1.42vw;
+  }
+  .school.tv .hero p {
+    font-size: 2.45vw;
+  }
+  .portfolio.tv .hero p {
+    font-size: 1.7vw;
+  }
+}
+/* Older Chromium shapers can collapse glyph advances with variable fonts. */
+@supports not (font-size: clamp(1px, 2vw, 4px)) {
+  :host,
+  .hero h1,
+  .hero p,
+  button,
+  .brand,
+  #dock {
+    font-family: Arial, sans-serif;
+    letter-spacing: normal;
+  }
+  .hero h1,
+  .portfolio h1 {
+    font-weight: 800;
+    letter-spacing: -0.045em;
+  }
+  .company .hero h1 {
+    font-family: Georgia, serif;
+    font-weight: normal;
+    letter-spacing: -0.03em;
+  }
+  .portfolio .hero p {
+    font-family: monospace;
+  }
+  .brand img,
+  #start svg {
+    margin-right: 8px;
+  }
+}

@@ -22,6 +22,9 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   ...(requestedDistDir ? { distDir: requestedDistDir } : {}),
 
+  async redirects() {
+    return [{ source: "/2027", destination: "/?celebrate=2027", permanent: false }];
+  },
   async headers() {
     return [
       {

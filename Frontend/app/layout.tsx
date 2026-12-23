@@ -39,5 +39,10 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#071e45" };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en" suppressHydrationWarning data-scroll-behavior="smooth"><head><link rel="describedby" href="/llms.txt" /></head><body className="kravia-fonts"><OrganizationJsonLd /><BrandSplash />{children}<CookiePreferences /><OptionalAnalytics /></body></html>;
+  return <html lang="en" suppressHydrationWarning data-scroll-behavior="smooth"><head>
+    <link rel="describedby" href="/llms.txt" />
+    <link rel="stylesheet" href="/display-compat.css" />
+    {/* A native deferred script can run even when the framework bootstrap cannot parse. */}
+    <script defer src="/display-compat.js" />
+  </head><body className="kravia-fonts"><OrganizationJsonLd /><BrandSplash />{children}<CookiePreferences /><OptionalAnalytics /></body></html>;
 }

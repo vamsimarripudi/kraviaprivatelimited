@@ -1,0 +1,162 @@
+#simple-show,
+#simple-dock {
+  position: fixed;
+  z-index: 2147483646;
+  font:
+    500 2vw/1.2 Arial,
+    sans-serif;
+  color: white;
+  background: #071330;
+}
+#simple-show {
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+  background-size: 100% 100%;
+}
+#simple-show canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+#simple-show .ny-brand,
+#simple-show .ny-skip,
+#simple-show .ny-tools,
+#simple-show .ny-message {
+  position: absolute;
+  z-index: 1;
+}
+#simple-show .ny-brand {
+  left: 5%;
+  top: 5%;
+  font-size: 1.65vw;
+  text-shadow: 0 1px 6px #142634;
+}
+#simple-show .ny-brand img {
+  height: 1.7em;
+  width: 1.7em;
+  vertical-align: middle;
+  background: white;
+  margin-right: 0.5em;
+  border-radius: 0.25em;
+}
+#simple-show .ny-skip {
+  right: 5%;
+  top: 5%;
+}
+#simple-show .ny-tools {
+  bottom: 5%;
+  right: 5%;
+  font-size: 1.3vw;
+}
+#simple-show .ny-message {
+  left: 5%;
+  top: 24%;
+  text-align: left;
+}
+#simple-show .ny-message p {
+  font:
+    bold 2.55vw/1.2 Arial,
+    sans-serif;
+  color: inherit;
+  margin: 0;
+}
+#simple-show .ny-message h1 {
+  font:
+    bold 7.45vw/0.98 Arial,
+    sans-serif;
+  letter-spacing: -0.05em;
+  color: inherit;
+  margin: 0.2em 0 0.5em;
+}
+#simple-show button,
+#simple-dock {
+  border: none;
+  border-radius: 3em;
+  padding: 0.65em 1.3em;
+  font: inherit;
+  cursor: pointer;
+  color: white;
+  background: #111928;
+  margin: 3px;
+  min-height: 38px;
+}
+#simple-dock {
+  right: 4%;
+  bottom: 5%;
+  font:
+    bold 18px/1.2 Arial,
+    sans-serif;
+}
+#simple-show.school .ny-message {
+  color: #013b37;
+}
+#simple-show.school .ny-message button {
+  background: #013b37;
+}
+#simple-show.portfolio .ny-message p,
+#simple-show.portfolio .ny-message span {
+  color: #ff670f;
+}
+#simple-show.portfolio .ny-message button {
+  background: #ff670f;
+  color: black;
+  border-radius: 7px;
+}
+#simple-show.company .ny-message {
+  left: 0;
+  right: 0;
+  top: 13%;
+  bottom: 7%;
+  text-align: center;
+  color: #fffae3;
+}
+#simple-show.company .ny-message h1 {
+  font:
+    normal 9.3vh/1 Georgia,
+    serif;
+  text-shadow: 0 0 15px #071330;
+  margin: 0;
+}
+#simple-show.company .ny-message button {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  color: #061331;
+  background: #fff1cb;
+  font-size: 1.6vw;
+}
+#simple-show button:focus,
+#simple-dock:focus {
+  outline: 4px solid white;
+  box-shadow: 0 0 0 8px #075aca;
+}
+@media (orientation: portrait) {
+  #simple-show .ny-message {
+    top: 12%;
+    font-size: 4.4vw;
+  }
+  #simple-show .ny-message h1 {
+    font-size: 13vw;
+  }
+  #simple-show .ny-message p {
+    font-size: 5vw;
+  }
+  #simple-show .ny-brand,
+  #simple-show .ny-tools,
+  #simple-show .ny-skip {
+    font-size: 3.5vw;
+  }
+  #simple-show.company .ny-message h1 {
+    font-size: 9vw;
+  }
+  #simple-show.company .ny-message button {
+    font-size: 3.8vw;
+    bottom: 7%;
+  }
+}
