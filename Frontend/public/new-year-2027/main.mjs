@@ -1,3 +1,4 @@
+import { soundtrack } from './score.mjs';
 import icons from './icons.mjs';
 import { encore } from './encore.mjs';
 import { site } from './site.mjs';
@@ -45,55 +46,6 @@ const title = school
   : studio
     ? 'First<br>commit<span>.</span>'
     : 'Happy <span class="new-year">New Year</span><span class="sr"> 2027</span>';
-const soundEvents = school
-  ? [
-      [0.22, 659],
-      [1.1, 880],
-      [2.25, 392],
-      [2.5, 494],
-      [3, 587],
-      [4.3, 659],
-      [5.07, 1046.5],
-      [5.16, 1318.51],
-      [5.28, 1568],
-      [5.3, 880],
-      [5.8, 988],
-      [6.25, 1175],
-      [6.25, 783.99],
-      [6.25, 587.33],
-    ]
-  : studio
-    ? [
-        [0.93, 110],
-        [1.18, 147],
-        [2, 220],
-        [2.47, 330],
-        [3.1, 440],
-        [4.4, 415],
-        [5.3, 554],
-        [5.42, 830.61],
-        [5.54, 987.77],
-        [5.81, 830.61],
-        [6.12, 659],
-        [6.12, 329.63],
-        [6.4, 987.77],
-        [6.68, 1318.51],
-      ]
-    : [
-        [0.2, 130.8],
-        [1.9, 196],
-        [2.6, 261.6],
-        [3.3, 329.6],
-        [4.3, 392],
-        [5.4, 523],
-        [5.4, 196],
-        [6.1, 659],
-        [6.1, 261.6],
-        [6.24, 392],
-        [6.53, 523.25],
-        [6.82, 784],
-        [7.36, 1046],
-      ];
 // These frames come from the same camera timeline as the live WebGL scene.
 // Only browsers without WebGL 2 request this path. Keep a short look-ahead
 // window so a phone never has to decode the entire sequence at once.
@@ -216,7 +168,6 @@ class Show extends HTMLElement {
       y = 0,
       previous = 0,
       elapsed = 0,
-      index = 0,
       exitAt = null,
       paused = false,
       automatic = false;
@@ -246,7 +197,7 @@ class Show extends HTMLElement {
       cancelAnimationFrame(raf);
       view?.release();
       view = null;
-      audio?.close().catch(() => {});
+      audio?.close();
       audio = null;
       if (dialog.open) dialog.close();
     }
@@ -265,27 +216,8 @@ class Show extends HTMLElement {
       automatic = false;
       clearTimeout(timer);
     }
-    function note(f, when = 0, l = school ? 1.25 : studio ? 0.44 : 2.3) {
-      if (!audio || audio.state !== 'running') return;
-      const osc = audio.createOscillator(),
-        amp = audio.createGain(),
-        time = audio.currentTime + when;
-      osc.connect(amp);
-      amp.connect(audio.destination);
-      osc.type = studio ? 'triangle' : 'sine';
-      osc.frequency.value = f;
-      amp.gain.setValueAtTime(0.0001, time);
-      amp.gain.exponentialRampToValueAtTime(0.043, time + 0.027);
-      amp.gain.exponentialRampToValueAtTime(0.0001, time + l);
-      osc.start(time);
-      osc.stop(time + l + 0.01);
-      osc.onended = () => {
-        osc.disconnect();
-        amp.disconnect();
-      };
-    }
     function setAudio() {
-      if (audio) (document.hidden || paused ? audio.suspend() : audio.resume()).catch(() => {});
+      audio?.pause(document.hidden || paused);
     }
     function controls() {
       pause.innerHTML = icons[paused ? 'player-play' : 'player-pause'];
@@ -325,6 +257,8 @@ class Show extends HTMLElement {
       if (exit > 0) dialog.style.opacity = String(1 - Math.max(0, (exit - 0.64) / 0.36));
     }
     function still() {
+      audio?.close();
+      audio = null;
       pops.clear();
       view?.release();
       view = null;
@@ -364,10 +298,6 @@ class Show extends HTMLElement {
       const damping = 1 - Math.exp(-Math.max(0.01, delta) * 5);
       x += (px - x) * damping;
       y += (py - y) * damping;
-      while (index < soundEvents.length && soundEvents[index][0] <= t) {
-        if (soundEvents[index][0] > t - 0.27) note(soundEvents[index][1]);
-        index++;
-      }
       if ((exitAt !== null && t >= exitAt + 1.48) || (automatic && elapsed > 15 && t >= 9)) {
         skip();
         return;
@@ -389,7 +319,8 @@ class Show extends HTMLElement {
     }
     function reset() {
       pops.clear();
-      previous = elapsed = t = px = py = x = y = index = 0;
+      previous = elapsed = t = px = py = x = y = 0;
+      audio?.restart();
       exitAt = null;
       paused = false;
       dialog.style.opacity = '';
@@ -484,9 +415,7 @@ class Show extends HTMLElement {
       paused = false;
       exitAt = t;
       controls();
-      setAudio();
-      note(523);
-      note(784, 0.22);
+      audio?.leave();
       resume();
     }
     on($('#skip'), 'click', skip);
@@ -523,10 +452,7 @@ class Show extends HTMLElement {
       }
       previousPop = t;
       pops.add(t, cx, cy);
-      const rootNote = studio ? 392 : school ? 659 : 329.63;
-      note(rootNote, 0, 0.27);
-      note(rootNote * 1.5, 0.065, 0.47);
-      note(rootNote * 2, 0.134, 0.7);
+      audio?.hit(cx);
     }
     on($('#pop'), 'click', () => celebrate(Math.random() > 0.5 ? 0.78 : 0.22, 0.26 + Math.random() * 0.36));
     on(canvas, 'pointerdown', (e) => {
@@ -567,20 +493,21 @@ class Show extends HTMLElement {
     on(snd, 'click', () => {
       take();
       if (audio) {
-        audio.close().catch(() => {});
+        audio.close();
         audio = null;
       } else {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
-        audio = new AC();
-        audio
-          .resume()
-          .then(() => {
-            note(studio ? 220 : 392);
-            note(studio ? 440 : 587, 0.15);
-            setAudio();
-          })
-          .catch(() => {});
+        try {
+          const track = soundtrack(site.id, () => t, () => {
+            if (audio !== track) return;
+            track.close();
+            audio = null;
+            controls();
+          });
+          audio = track;
+          if (paused || document.hidden) setAudio();
+        } catch {
+          audio = null;
+        }
       }
       controls();
     });
