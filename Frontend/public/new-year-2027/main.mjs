@@ -1,6 +1,6 @@
-import { soundtrack } from './score.mjs';
+import { soundtrack } from './score.mjs?v=2';
 import icons from './icons.mjs';
-import { encore } from './encore.mjs';
+import { encore } from './encore.mjs?v=2';
 import { site } from './site.mjs';
 
 const tag = 'midnight-show-2027',
@@ -24,7 +24,7 @@ let shown = false;
 function seen() {
   try {
     return shown || sessionStorage.getItem(storage) === '1';
-  } catch {
+  } catch (error) {
     return shown;
   }
 }
@@ -32,7 +32,7 @@ function remember() {
   shown = true;
   try {
     sessionStorage.setItem(storage, '1');
-  } catch {
+  } catch (error) {
     /* private browsing */
   }
 }
@@ -68,7 +68,12 @@ async function framePlayer(canvas) {
   }
   const first = request(0);
   request(1);
-  await first.decode();
+  if (first.decode) await first.decode();
+  else if (!first.complete)
+    await new Promise((resolve, reject) => {
+      first.onload = resolve;
+      first.onerror = reject;
+    });
   return {
     fallback: true,
     release() {
@@ -116,24 +121,36 @@ async function framePlayer(canvas) {
 }
 class Show extends HTMLElement {
   connectedCallback() {
-    const host = this,
-      mode = this.dataset.mode,
+    const mode = this.dataset.mode,
       review = mode === 'review';
-    const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
-    const abort = new AbortController();
-    const on = (el, type, fn) => el.addEventListener(type, fn, { signal: abort.signal });
+    const root = this.shadowRoot || this.attachShadow({ mode: 'open' });
+    if (this.stopShow) this.stopShow();
+    const television = document.documentElement.hasAttribute('data-tv');
+    const connected = () => this.isConnected;
+    const removers = [];
+    // Embedded Chromium versions can ignore the signal option on addEventListener.
+    const on = (el, type, fn) => {
+      if (el.addEventListener) {
+        el.addEventListener(type, fn);
+        removers.push(() => el.removeEventListener(type, fn));
+      } else if (type === 'change' && el.addListener) {
+        el.addListener(fn);
+        removers.push(() => el.removeListener(fn));
+      }
+    };
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
     const minimal = () => {
       try {
         return studio && localStorage.getItem('portfolio-motion') === 'minimal';
-      } catch {
+      } catch (error) {
         return false;
       }
     };
-    const low = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
-    const prefersStill = () => reduce.matches || minimal() || !!navigator.connection?.saveData;
+    const low = television || navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
+    const prefersStill = () =>
+      reduce.matches || minimal() || !!(navigator.connection && navigator.connection.saveData);
     root.innerHTML = `
- <link rel="stylesheet" href="${href('scene.css')}">
+ <link rel="stylesheet" href="${href('scene.css?v=2')}">
  <div id="dock" hidden><button id="start">${icons['rotate-clockwise']}<span>Replay 2027</span></button>${tool('dismiss', 'Hide celebration', 'x')}</div>
  <dialog aria-label="New Year 2027" class="${site.id}">
   <canvas aria-hidden="true"></canvas>
@@ -157,6 +174,10 @@ class Show extends HTMLElement {
       dock = $('#dock'),
       snd = $('#sound'),
       pause = $('#pause');
+    if (television) {
+      dialog.classList.add('tv');
+      dock.classList.add('tv');
+    }
     const pops = encore($('#surprise'), site.id);
     let view = null,
       audio = null,
@@ -195,17 +216,17 @@ class Show extends HTMLElement {
       opening = false;
       clearTimeout(timer);
       cancelAnimationFrame(raf);
-      view?.release();
+      if (view) view.release();
       view = null;
-      audio?.close();
+      if (audio) audio.close();
       audio = null;
       if (dialog.open) dialog.close();
     }
     this.cleanup = () => {
-      abort.abort();
+      removers.forEach((remove) => remove());
       clearInterval(clock);
       close();
-      root.replaceChildren();
+      root.textContent = '';
     };
     function skip() {
       close();
@@ -217,7 +238,7 @@ class Show extends HTMLElement {
       clearTimeout(timer);
     }
     function setAudio() {
-      audio?.pause(document.hidden || paused);
+      if (audio) audio.pause(document.hidden || paused);
     }
     function controls() {
       pause.innerHTML = icons[paused ? 'player-play' : 'player-pause'];
@@ -257,10 +278,10 @@ class Show extends HTMLElement {
       if (exit > 0) dialog.style.opacity = String(1 - Math.max(0, (exit - 0.64) / 0.36));
     }
     function still() {
-      audio?.close();
+      if (audio) audio.close();
       audio = null;
       pops.clear();
-      view?.release();
+      if (view) view.release();
       view = null;
       cancelAnimationFrame(raf);
       t = 7;
@@ -275,7 +296,8 @@ class Show extends HTMLElement {
         '"><img alt="" src="' +
         href('landscape.webp') +
         '">';
-      dialog.querySelector('picture')?.remove();
+      const poster = dialog.querySelector('picture');
+      if (poster) poster.remove();
       dialog.prepend(img);
       layout();
       paint();
@@ -320,7 +342,7 @@ class Show extends HTMLElement {
     function reset() {
       pops.clear();
       previous = elapsed = t = px = py = x = y = 0;
-      audio?.restart();
+      if (audio) audio.restart();
       exitAt = null;
       paused = false;
       dialog.style.opacity = '';
@@ -330,7 +352,7 @@ class Show extends HTMLElement {
       resume();
     }
     async function play(manual = false) {
-      if (opening || !host.isConnected) return;
+      if (opening || !connected()) return;
       if (
         !manual &&
         !review &&
@@ -349,6 +371,9 @@ class Show extends HTMLElement {
       if (!prefersStill()) {
         try {
           if (
+            // The baked camera path avoids a large GPU allocation on webOS TVs.
+            !television &&
+            CSS.supports('width', '1cqw') &&
             canvas.getContext('webgl2', {
               alpha: false,
               antialias: true,
@@ -370,8 +395,8 @@ class Show extends HTMLElement {
           console.warn('Using the still celebration', error);
         }
       }
-      if (current !== serial || !host.isConnected) {
-        next?.release();
+      if (current !== serial || !connected()) {
+        if (next) next.release();
         return;
       }
       opening = false;
@@ -381,7 +406,7 @@ class Show extends HTMLElement {
           scrollY > 80 ||
           document.querySelector('dialog[open],input:focus,textarea:focus,[contenteditable]:focus'))
       ) {
-        next?.release();
+        if (next) next.release();
         dock.hidden = false;
         return;
       }
@@ -391,19 +416,22 @@ class Show extends HTMLElement {
       slow = 0;
       dialog.style.opacity = '';
       dialog.classList.remove('still', 'leaving');
-      dialog.querySelector('picture')?.remove();
+      const poster = dialog.querySelector('picture');
+      if (poster) poster.remove();
       canvas.hidden = false;
       canvas.style.backgroundImage = '';
       dialog.showModal();
       dialog.tabIndex = -1;
       dialog.focus({ preventScroll: true });
+
       if (view) {
         try {
           reset();
-        } catch {
+        } catch (error) {
           still();
         }
       } else still();
+      if (television && view) pause.focus({ preventScroll: true });
     }
     function enter() {
       if (exitAt !== null) return;
@@ -415,7 +443,7 @@ class Show extends HTMLElement {
       paused = false;
       exitAt = t;
       controls();
-      audio?.leave();
+      if (audio) audio.leave();
       resume();
     }
     on($('#skip'), 'click', skip);
@@ -452,7 +480,7 @@ class Show extends HTMLElement {
       }
       previousPop = t;
       pops.add(t, cx, cy);
-      audio?.hit(cx);
+      if (audio) audio.hit(cx);
     }
     on($('#pop'), 'click', () => celebrate(Math.random() > 0.5 ? 0.78 : 0.22, 0.26 + Math.random() * 0.36));
     on(canvas, 'pointerdown', (e) => {
@@ -466,13 +494,56 @@ class Show extends HTMLElement {
     });
     on(dialog, 'keydown', (e) => {
       if (e.key === 'Tab') take();
+      const code = e.keyCode;
+      const arrowKey = ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].indexOf(e.key);
+      if (
+        code === 461 ||
+        code === 10009 ||
+        e.key === 'GoBack' ||
+        e.key === 'BrowserBack' ||
+        (television && code === 8)
+      ) {
+        e.preventDefault();
+        skip();
+        return;
+      }
+      if ((e.key === 'MediaPlayPause' || code === 415 || code === 19) && view) {
+        e.preventDefault();
+        if (e.key === 'MediaPlayPause' || (code === 415) === paused) pause.click();
+        return;
+      }
+      if (arrowKey !== -1 || (code >= 37 && code <= 40)) {
+        e.preventDefault();
+        take();
+        const buttons = ['skip', 'action', 'pop', 'again', 'sound', 'pause']
+          .map((id) => $('#' + id))
+          .filter((b) => !b.disabled && b.getClientRects().length);
+        if (!buttons.length) return;
+        const current = buttons.indexOf(root.activeElement);
+        const direction = (arrowKey === -1 ? code - 37 : arrowKey) < 2 ? -1 : 1;
+        const index =
+          current < 0
+            ? direction > 0
+              ? 0
+              : buttons.length - 1
+            : (current + direction + buttons.length) % buttons.length;
+        buttons[index].focus();
+        return;
+      }
+      if (e.key === 'Enter' && !television && e.target !== dialog) return;
+      if ((e.key === 'Enter' || code === 13) && e.target !== dialog && e.target.tagName === 'BUTTON') {
+        e.preventDefault();
+        if (!e.repeat) e.target.click();
+        return;
+      }
       if (e.key === ' ' && e.target === dialog) {
         e.preventDefault();
         celebrate(0.5, 0.45);
       }
-      if (e.key === 'Enter' && e.target === dialog) {
+      if ((e.key === 'Enter' || code === 13) && e.target === dialog) {
         e.preventDefault();
         if (t >= 6.35) enter();
+        else if (television) $('#sound').focus();
         else if (studio && t < 1.1) t = 1.1;
       }
     });
@@ -497,15 +568,19 @@ class Show extends HTMLElement {
         audio = null;
       } else {
         try {
-          const track = soundtrack(site.id, () => t, () => {
-            if (audio !== track) return;
-            track.close();
-            audio = null;
-            controls();
-          });
+          const track = soundtrack(
+            site.id,
+            () => t,
+            () => {
+              if (audio !== track) return;
+              track.close();
+              audio = null;
+              controls();
+            },
+          );
           audio = track;
           if (paused || document.hidden) setAudio();
-        } catch {
+        } catch (error) {
           audio = null;
         }
       }
@@ -540,7 +615,7 @@ class Show extends HTMLElement {
               .join(':'));
     }
     function init() {
-      if (!host.isConnected) return;
+      if (!connected()) return;
       if (mode === 'countdown') {
         countdown();
         clock = setInterval(countdown, 1000);
@@ -548,15 +623,20 @@ class Show extends HTMLElement {
       } else if (mode === 'quiet' || (!review && seen())) dock.hidden = false;
       else
         play().catch(() => {
-          if (host.isConnected) skip();
+          if (connected()) skip();
         });
     }
     const style = $('link');
     if (style.sheet) init();
-    else on(style, 'load', init);
+    else {
+      on(style, 'load', init);
+      on(style, 'error', () => {
+        root.textContent = '';
+      });
+    }
   }
   disconnectedCallback() {
-    this.cleanup?.();
+    if (this.cleanup) this.cleanup();
   }
 }
 if (!customElements.get(tag)) customElements.define(tag, Show);
