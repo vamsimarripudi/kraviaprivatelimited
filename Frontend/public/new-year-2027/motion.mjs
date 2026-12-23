@@ -1,171 +1,232 @@
-// All effects use logical pixels and a frame clock. No external resources or network calls.
-export const tau = Math.PI * 2,
-  { sin, cos, pow, abs, sqrt } = Math;
-export const clamp = (v) => Math.max(0, Math.min(1, v)),
-  mix = (a, b, f) => a + (b - a) * f;
-export function phase(t, a, b) {
-  const p = clamp((t - a) / (b - a));
-  return p * p * (3 - 2 * p);
+// Three.js r180. Frame times in seconds, normalized camera positions from top left.
+import * as T from './three.mjs';
+export { T };
+export const { PI, sin, cos, max, min, exp, abs, sqrt, pow } = Math;
+export const tau = 2 * PI,
+  clamp = (x) => min(max(x, 0), 1),
+  mix = (a, b, t) => a + (b - a) * t;
+export function ease(a, b, t) {
+  const x = clamp((t - a) / (b - a));
+  return x * x * (3 - 2 * x);
 }
-export function seed(n = 7427) {
-  return () => (n = (n * 1664525 + 1013904223) >>> 0) / 4294967296;
-}
-export function glow(c, x, y, w, h, color) {
-  if (w <= 0 || h <= 0) return;
-  c.save();
-  c.translate(x, y);
-  c.scale(w, h);
-  const light = c.createRadialGradient(0, 0, 0, 0, 0, 1);
-  light.addColorStop(0, color);
-  light.addColorStop(1, color.slice(0, 7) + '00');
-  c.fillStyle = light;
-  c.fillRect(-1, -1, 2, 2);
-  c.restore();
-}
-export function line(c, x, y, x2, y2, color, weight = 1) {
-  c.strokeStyle = color;
-  c.lineWidth = weight;
-  c.beginPath();
-  c.moveTo(x, y);
-  c.lineTo(x2, y2);
-  c.stroke();
-}
-export function layer(c, opacity, fn) {
-  if (opacity <= 0) return;
-  c.save();
-  c.globalAlpha *= clamp(opacity);
-  fn();
-  c.restore();
-}
-export function sprite(size, paint) {
-  const img = document.createElement('canvas');
-  img.width = img.height = size;
-  paint(img.getContext('2d'), size);
-  return img;
-}
-export function dot(color) {
-  return sprite(40, (c) => {
-    glow(c, 20, 20, 20, 20, color + '66');
-    glow(c, 20, 20, 8, 8, color);
-    c.fillStyle = 'white';
-    c.beginPath();
-    c.arc(20, 20, 2.2, 0, tau);
-    c.fill();
-  });
-}
-export function flare(c, x, y, r, tint) {
-  glow(c, x, y, r, r, tint + '90');
-  glow(c, x, y, r * 0.24, r * 0.24, '#ffffff');
-  glow(c, x, y, r * 1.7, r * 0.035, tint);
-  glow(c, x, y, r * 0.04, r * 0.76, '#ffffff');
-}
-// Seeded fireworks. Each shell launches, bursts on a sphere, slows under drag,
-// then falls under gravity. Older positions define the length of the spark trails.
-export function shells(c, t, cues, w, h, lite, colors) {
-  const scale = Math.min(w, h * 1.6);
-  c.save();
-  c.globalCompositeOperation = 'lighter';
-  c.lineCap = 'round';
-  for (const [i, [start, px, py, size, period]] of cues.entries()) {
-    const dt = ((t - start + 0.65) % period) - 0.65;
-    if (dt < -0.65 || dt > 2.6) continue;
-    const R = scale * size,
-      X = w * px,
-      Y = h * py,
-      rng = seed(i * 171 + 42),
-      col = colors[i % colors.length];
-    if (dt < 0) {
-      const y = Y + dt * dt * R * 3.2;
-      line(c, X, y, X - 2, y + R * 0.17, col + '72', 1);
-      glow(c, X, y, R * 0.025, R * 0.038, col);
-      continue;
-    }
-    const fade = 1 - phase(dt, 0.55, 2.53);
-    glow(c, X, Y, R * (0.1 + dt * 0.7), R * (0.1 + dt * 0.7), col + '16');
-    if (dt < 0.33) flare(c, X, Y, R * 0.26 * (1 - dt / 0.33), col);
-    const n = lite ? 58 : 129;
-    for (let j = 0; j < n; j++) {
-      const theta = 2.399963 * j,
-        depth = 1 - ((j + 0.5) * 2) / n;
-      const speed = R * (0.78 + rng() * 0.43) * sqrt(1 - depth * depth);
-      const vx = cos(theta) * speed,
-        vy = sin(theta) * speed;
-      const travel = 1 - Math.exp(-2 * dt),
-        earlier = Math.max(0, dt - (0.3 + rng() * 0.37));
-      const x = X + vx * travel,
-        y = Y + vy * travel + R * 0.098 * dt * dt;
-      const before = 1 - Math.exp(-2 * earlier);
-      c.globalAlpha = fade * (0.47 + 0.52 * rng()) * (0.82 + 0.18 * sin(15 * dt + j));
-      line(
-        c,
-        X + vx * before,
-        Y + vy * before + R * 0.098 * earlier * earlier,
-        x,
-        y,
-        col,
-        0.7 + rng() * 0.72,
-      );
-      c.fillStyle = j % 3 ? '#ffffdf' : col;
-      c.fillRect(x, y, 1.7, 1.7);
-      if (!lite && j % 3 === 0) {
-        for (let k = 1; k <= 5; k++) {
-          const s = dt - 0.068 * k;
-          if (s < 0) break;
-          c.globalAlpha *= 0.76;
-          const a = 1 - Math.exp(-2 * s);
-          c.fillRect(X + vx * a, Y + vy * a + R * 0.098 * s * s, 1.1, 1.3);
-        }
-      }
-    }
-    c.globalAlpha = 1;
-  }
-  c.restore();
-}
-export function stars(count = 95) {
-  const r = seed();
-  const list = Array.from({ length: count }, () => [r(), r(), r(), r() * tau]);
-  return (c, t, w, h, amount = 0.7) => {
-    c.save();
-    c.fillStyle = '#ffefce';
-    for (const [x, y, s, f] of list) {
-      c.globalAlpha = amount * (0.52 + 0.43 * sin(f + 1.9 * t));
-      c.fillRect(x * w, y * h, s * 1.6 + 0.25, s * 1.6 + 0.25);
-    }
-    c.restore();
+export const vec = (...a) => new T.Vector3(...a);
+export function seeded(seed = 917) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
   };
 }
-// Distribute the lights evenly over stroked paths. SVG lengths work independently
-// of the platform's fonts, including while the page's own fonts are loading.
-export function yearPoints(count, weight = 'bold') {
-  const two = 'M30 94 C35 -2 213 -2 211 94 C210 170 32 187 30 282 L218 282';
-  const zero = 'M123 26 C47 26 34 78 34 157 S48 288 123 288 S212 235 212 157 S198 26 123 26 Z';
-  const seven = 'M25 31 L219 31 L95 287';
-  const rand = seed(),
-    out = [],
-    tracks = [two, zero, two, seven].map((d) => {
-      const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      p.setAttribute('d', d);
-      return { el: p, len: p.getTotalLength() };
+export function group(parent, x = 0, y = 0, z = 0) {
+  const g = new T.Group();
+  parent.add(g);
+  g.position.set(x, y, z);
+  return g;
+}
+export const solid = (color, opts = {}) => new T.MeshStandardMaterial({ color, roughness: 0.64, ...opts });
+export const flat = (color, opts = {}) => new T.MeshBasicMaterial({ color, ...opts });
+export function model(parent, geo, mat, x = 0, y = 0, z = 0, shadows = true) {
+  const mesh = new T.Mesh(geo, mat.isMaterial || Array.isArray(mat) ? mat : solid(mat));
+  mesh.position.set(x, y, z);
+  mesh.castShadow = mesh.receiveShadow = shadows;
+  parent.add(mesh);
+  return mesh;
+}
+export function box(p, m, x, y, z, w, h, d, r = 0, n = 2) {
+  return model(p, r ? new T.RoundedBoxGeometry(w, h, d, n, r) : new T.BoxGeometry(w, h, d), m, x, y, z);
+}
+export function plane(p, m, x, y, z, w, h) {
+  return model(p, new T.PlaneGeometry(w, h), m, x, y, z, false);
+}
+export function ball(p, m, x, y, z, rx, ry = rx, rz = rx, n = 20) {
+  const o = model(p, new T.SphereGeometry(1, n, max(8, n / 2)), m, x, y, z);
+  o.scale.set(rx, ry, rz);
+  return o;
+}
+export function cylinder(p, m, x, y, z, r, h, n = 28, r2 = r) {
+  return model(p, new T.CylinderGeometry(r, r2, h, n), m, x, y, z);
+}
+export function rod(p, m, a, b, r, n = 10) {
+  const start = vec(...a),
+    end = vec(...b),
+    d = end.clone().sub(start),
+    mid = start.lerp(end, 0.5);
+  const o = cylinder(p, m, mid.x, mid.y, mid.z, r, d.length(), n);
+  o.quaternion.setFromUnitVectors(vec(0, 1, 0), d.normalize());
+  return o;
+}
+export function tube(p, m, pts, r, steps = 40, sides = 8) {
+  return model(
+    p,
+    new T.TubeGeometry(new T.CatmullRomCurve3(pts.map((v) => vec(...v))), steps, r, sides, false),
+    m,
+  );
+}
+export function texture(w, h, paint, linear = false) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  paint(c.getContext('2d'), w, h);
+  const tex = new T.CanvasTexture(c);
+  if (!linear) tex.colorSpace = T.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+export function label(str, font = 'bold 152px Arial', color = 'white', w = 512, h = 192) {
+  return texture(w, h, (c) => {
+    c.fillStyle = color;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.font = font;
+    c.fillText(str, w * 0.5, h * 0.53, w * 0.98);
+  });
+}
+export function photo(path) {
+  return new T.TextureLoader().loadAsync(new URL(path, import.meta.url).href).then((tex) => {
+    tex.colorSpace = T.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  });
+}
+export function grain(n = 256, repeat = 3, amount = 55) {
+  const random = seeded();
+  const tex = texture(
+    n,
+    n,
+    (ctx, w, h) => {
+      const image = ctx.createImageData(w, h),
+        d = image.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const v = 255 - random() * amount;
+        d[i] = d[i + 1] = d[i + 2] = v;
+        d[i + 3] = 255;
+      }
+      ctx.putImageData(image, 0, 0);
+    },
+    true,
+  );
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.repeat.set(repeat, repeat);
+  return tex;
+}
+export function sun(scene, color, intensity, pos, target = [0, 0, 0], extent = 0, size = 1024) {
+  const a = new T.DirectionalLight(color, intensity);
+  a.position.set(...pos);
+  a.target.position.set(...target);
+  scene.add(a, a.target);
+  if (extent) {
+    a.castShadow = true;
+    const d = a.shadow;
+    d.mapSize.set(size, size);
+    Object.assign(d.camera, {
+      left: -extent,
+      right: extent,
+      bottom: -extent,
+      top: extent,
+      near: 0.1,
+      far: 48,
     });
-  const total = tracks.reduce((v, p) => v + p.len, 0),
-    sw = weight === 'bold' ? 53 : 34;
-  const bands = Math.max(2, Math.round(Math.sqrt((count * sw) / total)));
-  for (const [digit, { el, len }] of tracks.entries()) {
-    const n = digit === 3 ? count - out.length : Math.round((count * len) / total);
-    for (let j = 0; j < n; j++) {
-      const s = len * clamp((j + (rand() - 0.5) * bands * 0.72) / n);
-      const a = el.getPointAtLength(s),
-        b = el.getPointAtLength(s + 1);
-      const normal = Math.atan2(b.y - a.y, b.x - a.x) + Math.PI / 2;
-      const offset = sw * (((j % bands) + 0.5 + (rand() - 0.5) * 0.82) / bands - 0.5);
-      out.push([
-        (digit * 271 + a.x + cos(normal) * offset) / 1060,
-        (a.y + sin(normal) * offset) / 312,
-        rand(),
-        rand(),
-        rand(),
-      ]);
-    }
+    d.camera.updateProjectionMatrix();
+    d.bias = -0.00025;
+    d.normalBias = 0.012;
+    d.radius = 2.5;
   }
-  return out;
+  return a;
+}
+// Merge stationary details once per material. Preserve moving hinges, lights and pivots.
+export function combine(root) {
+  root.updateWorldMatrix(true, true);
+  const world = root.matrixWorld.clone().invert(),
+    sets = new Map(),
+    remove = [];
+  root.traverse((o) => {
+    if (!o.isMesh || Array.isArray(o.material) || o.children.length || o.isInstancedMesh) return;
+    const key = o.material.uuid + o.castShadow + o.receiveShadow;
+    if (!sets.has(key)) sets.set(key, []);
+    sets.get(key).push(o);
+  });
+  for (const list of sets.values()) {
+    if (list.length < 2) continue;
+    const geos = list.map((o) => {
+      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      return g.applyMatrix4(world.clone().multiply(o.matrixWorld));
+    });
+    const merged = T.mergeGeometries(geos, false);
+    if (merged) {
+      const o = list[0];
+      const next = model(root, merged, o.material, 0, 0, 0, o.castShadow);
+      next.receiveShadow = o.receiveShadow;
+      remove.push(...list);
+    }
+    for (const g of geos) g.dispose();
+  }
+  for (const o of remove) {
+    o.removeFromParent();
+    o.geometry.dispose();
+  }
+  return root;
+}
+export function shoot(cam, aspect, pos, target, fov, sx = 0.5, sy = 0.5) {
+  cam.position.set(...pos);
+  cam.lookAt(...target);
+  cam.fov = fov;
+  cam.setViewOffset(aspect * 1000, 1000, (0.5 - sx) * aspect * 1000, (0.5 - sy) * 1000, aspect * 1000, 1000);
+}
+export function dispose(root) {
+  const trash = new Set();
+  root.traverse((o) => {
+    if (o.isInstancedMesh) trash.add(o);
+    if (o.geometry) trash.add(o.geometry);
+    if (o.shadow) trash.add(o.shadow);
+    if (o.material)
+      for (const mat of [o.material].flat()) {
+        trash.add(mat);
+        for (const v of Object.values(mat)) if (v?.isTexture) trash.add(v);
+        for (const u of Object.values(mat.uniforms || {})) if (u.value?.isTexture) trash.add(u.value);
+      }
+  });
+  if (root.background?.isTexture) trash.add(root.background);
+  for (const o of trash) o.dispose();
+}
+export async function stage(canvas, build, low) {
+  const gl = canvas.getContext('webgl2', {
+    alpha: false,
+    antialias: true,
+    powerPreference: 'default',
+    preserveDrawingBuffer: false,
+  });
+  if (!gl) throw Error('WebGL 2 unavailable');
+  const engine = new T.WebGLRenderer({ canvas, context: gl, antialias: true, alpha: false });
+  engine.shadowMap.type = T.PCFSoftShadowMap;
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(38, 1, 0.035, 160);
+  const release = () => {
+    dispose(scene);
+    engine.resetState();
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    engine.dispose();
+  };
+  try {
+    const frame = await build(scene, camera, engine, low);
+    let lastW = 0,
+      lastH = 0,
+      quality = 0;
+    return {
+      release,
+      render(state) {
+        const { w, h, scale } = state;
+        if (w !== lastW || h !== lastH || quality !== scale) {
+          lastW = w;
+          lastH = h;
+          quality = scale;
+          engine.setSize(Math.round(w * scale), Math.round(h * scale), false);
+        }
+        frame({ ...state, a: w / h, portrait: w / h < 0.99 });
+        engine.render(scene, camera);
+      },
+    };
+  } catch (error) {
+    release();
+    throw error;
+  }
 }
