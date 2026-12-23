@@ -227,3 +227,23 @@ html[data-readable] #main-content [style*='opacity: 0'] {
     }
   }
 }
+
+/* Scale the existing hero copy on TVs with a native high-resolution viewport. */
+@media (min-width: 2200px) and (min-aspect-ratio: 4/3) {
+  html[data-tv] body > .nav-wrap { zoom: 1.42; }
+  html[data-tv] #main-content [aria-labelledby='home-title'] > div:last-child {
+    zoom: 1.42;
+    width: 90%;
+    max-width: 1420px;
+  }
+  html[data-tv] #main-content #home-title { font-size: 84px; }
+}
+@media (min-width: 3200px) and (min-aspect-ratio: 4/3) {
+  html[data-tv] body > .nav-wrap { zoom: 2; }
+  html[data-tv] #main-content [aria-labelledby='home-title'] > div:last-child {
+    zoom: 2;
+    width: 90%;
+    max-width: 1420px;
+  }
+  html[data-tv] #main-content #home-title { font-size: 84px; }
+}

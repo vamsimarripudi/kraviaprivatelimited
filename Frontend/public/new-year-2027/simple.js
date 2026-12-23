@@ -18,6 +18,7 @@
   };
   win.openSimpleShow = function (host) {
     if (!doc.body.contains(host) || host.shadowRoot || host.stopShow) return;
+    // Reserve a fixed layer before first focus, including while CSS is in flight.
     var mode = host.getAttribute('data-mode');
     var seen = memory;
     try {
@@ -31,9 +32,11 @@
     doc.head.appendChild(sheet);
     var dock = doc.createElement('button');
     dock.id = 'simple-dock';
+    dock.style.position = 'fixed';
     dock.textContent = 'Replay 2027';
     var box = doc.createElement('div');
     box.id = 'simple-show';
+    box.style.position = 'fixed';
     box.className = site.id;
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-modal', 'true');
@@ -109,7 +112,7 @@
     function focus(i) {
       index = (i + buttons.length) % buttons.length;
       if (buttons[index].disabled) index = 2;
-      buttons[index].focus();
+      buttons[index].focus({ preventScroll: true });
     }
     function playTrack() {
       var promise = track.play();
@@ -156,7 +159,7 @@
       images = {};
       if (box.parentNode) host.removeChild(box);
       dock.style.display = 'block';
-      dock.focus();
+      dock.focus({ preventScroll: true });
     }
     function pause() {
       if (!paused) {
