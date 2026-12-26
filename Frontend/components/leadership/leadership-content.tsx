@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, Mail } from "lucide-react";
-import { leadershipAssets, leadershipPath, profileSocialLinks, publishedTeam, startupOverview, type TeamProfile } from "../../lib/leadership";
+import { leadershipAssets, leadershipPath, profilePath, profileSocialLinks, publishedTeam, startupOverview, type TeamProfile } from "../../lib/leadership";
 import { vidyaLumaProduct } from "../../lib/products/vidyaluma";
 import { SocialIcon } from "../social-icon";
 import { LeadershipMedia } from "./leadership-media";
@@ -14,7 +14,9 @@ function Profile({ person }: { person: TeamProfile }) {
         <LeadershipMedia asset={person.portrait} name={person.name} fallback="" />
         <div>
           <p className={styles.kicker}>{person.group === "founder" ? "Founding leadership" : "Team"}</p>
-          <h3 id={person.id + "-name"}>{person.name}</h3>
+          <h3 id={person.id + "-name"}>
+            <Link className={styles.personLink} href={profilePath(person)}>{person.name}<ArrowUpRight aria-hidden="true" /></Link>
+          </h3>
           <p className={styles.role}>{person.title}</p>
           <p className={styles.roleDetail}>{person.roleDetail}</p>
           {(person.email || socialLinks.length > 0) && (
@@ -104,7 +106,7 @@ export function LeadershipPreview() {
   return (
     <section className={`${styles.preview} shell`} aria-labelledby="leadership-preview-title">
       <div><p className={styles.kicker}>Leadership &amp; Team</p><h2 id="leadership-preview-title">The people<br /><em>behind the products.</em></h2><p>{startupOverview.introduction} Our flagship, VidyaLuma, is in pre-revenue product development.</p><Link className="text-link" href={leadershipPath}>Meet our leadership and team <ArrowUpRight aria-hidden="true" /></Link></div>
-      <ul>{publishedTeam().map((person) => <li key={person.id}><Link href={leadershipPath + "#" + person.id}><LeadershipMedia asset={person.portrait} name={person.name} fallback="" compact /><span><strong>{person.name}</strong><small>{person.title}</small></span><ArrowUpRight aria-hidden="true" /></Link></li>)}</ul>
+      <ul>{publishedTeam().map((person) => <li key={person.id}><Link href={profilePath(person)}><LeadershipMedia asset={person.portrait} name={person.name} fallback="" compact /><span><strong>{person.name}</strong><small>{person.title}</small></span><ArrowUpRight aria-hidden="true" /></Link></li>)}</ul>
     </section>
   );
 }

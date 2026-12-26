@@ -13,8 +13,16 @@ The public page at `/company/leadership`, the Company and About previews, and th
 
 Use the supplied photograph for each person. Store only the optimised 256 × 256 WebP portrait at `public/team/<profile-id>.webp` without personal image metadata. The circular frames measure 128px on desktop, 104px on mobile and 48px in previews. The default portrait is a fallback when an image fails to load.
 
-Profile contact buttons use each person's corporate email and approved social accounts. Store canonical profile URLs without sharing parameters. The same social links appear in the person's structured data. Company and About previews link to the matching profile on the leadership page. Company social links remain separate.
+Profile contact buttons use each person's corporate email and approved social accounts. Store canonical profile URLs without sharing parameters. The same social links appear in the person's structured data. Company social links remain separate.
+
+## Search and public answers
+
+The directory and the Company and About previews link to `/company/leadership/<profile-id>`. Only approved profiles get a page and a sitemap entry. Preserve each existing directory anchor because the company, directory and individual page use it as the same person's structured data identifier.
+
+Write the first biography paragraph as one sentence with the person's full name, role and company. The profile description, company FAQ, `/company/faq.md`, `/llms.txt` and `/llms-full.txt` reuse this answer. Keep separate full role names in `jobTitles` when the display title uses abbreviations for multiple roles.
 
 ## Release checks
 
 Run the production dependency audit, secret scan, lint, typecheck, full tests and production build from `Frontend/`. Check portrait hashes, responsive layout, profile anchors, contact destinations and structured data. Publish approved changes only after the production dependency check passes.
+
+Run `node scripts/search-smoke.mjs` against the production build on local port 3100. After release, repeat with `SEARCH_SMOKE_BASE_URL=https://www.kraviaprivatelimited.com`. These checks verify public responses. Use the search provider's inspection tools to confirm indexing.

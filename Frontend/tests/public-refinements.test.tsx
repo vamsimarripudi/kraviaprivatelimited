@@ -87,7 +87,7 @@ describe("real leadership portraits and current contributions", () => {
         expect(html).toContain(`aria-label="View ${person.name} on LinkedIn"`);
       }
       expect(person.portfolio ?? null).toBeNull();
-      expect(preview).toContain('href="' + leadershipPath + "#" + person.id + '"');
+      expect(preview).toContain('href="' + leadershipPath + "/" + person.id + '"');
       expect(preview).toContain('alt="' + person.name + '"');
     }
     expect(teamProfiles.map((person) => person.email)).toEqual([
@@ -129,7 +129,7 @@ describe("real leadership portraits and current contributions", () => {
       const entry = people.find((candidate) => candidate.name === person.name);
       expect(entry).toMatchObject({
         image: "https://www.kraviaprivatelimited.com" + person.portrait!.src,
-        jobTitle: person.title,
+        jobTitle: person.jobTitles ?? person.title,
       });
       expect(entry).toHaveProperty("email", person.email);
       const links = person.id === "vamsi-marripudi"

@@ -1,10 +1,11 @@
 import { companyNarrative, publicCompanyInformation, publicProducts, type KraviaProduct } from "./corporate-content";
 import { isPublicSitemapPath } from "./crawler-policy";
+import { leadershipPath, profilePath, publishedTeam } from "./leadership";
 import { publicSocialProfiles } from "./public-links";
 import { isProductionSite, siteUrl } from "./site";
 
 export const companyFaqPath = "/company/faq";
-export const companyFaqDescription = "Answers about KRAVIA PRIVATE LIMITED, its public product portfolio, company identity, official channels and contact information.";
+export const companyFaqDescription = "Answers about KRAVIA PRIVATE LIMITED, its leadership, products, official channels and contact information.";
 
 const statusLabels: Record<KraviaProduct["status"], string> = {
   ACTIVE: "Active", BETA: "Beta", COMING_SOON: "In development / coming soon", PRIVATE: "Private",
@@ -26,6 +27,13 @@ export function companyFaqs() {
     { id: "product-company", question: "Is KRAVIA a consultancy, agency or custom software development company?", answer: "KRAVIA develops and operates proprietary software products under its own corporate identity. Its public business model is product-led, with subscriptions and licensing as the intended commercial approach, rather than offering bespoke software development to clients. Products are identified by their actual stage of readiness.", source: "/company/startup-profile", sourceLabel: "Startup and product-company profile" },
     { id: "commercial-model", question: "What is KRAVIA's software business model?", answer: "The intended commercial model is recurring access and software licensing for KRAVIA-owned products. Product-specific subscriptions, pricing and availability should be verified on each product website. A development-stage product is not evidence of revenue or customers.", source: "/company/startup-profile", sourceLabel: "Startup and product-company profile" },
     { id: "company-identity", question: "What is KRAVIA's legal name and where is it based?", answer: `The legal name is ${publicCompanyInformation.legalName.value}. It is an Indian private limited company. Its approved registered-office address is ${publicCompanyInformation.registeredOffice.value}.`, source: "/company/corporate-information", sourceLabel: "Corporate information" },
+    ...publishedTeam().map((person) => ({
+      id: person.id,
+      question: `Who is ${person.name}?`,
+      answer: person.biography[0],
+      source: profilePath(person),
+      sourceLabel: `View ${person.name}’s KRAVIA profile`,
+    })),
     { id: "products", question: "Which products are in KRAVIA's public portfolio?", answer: products.length ? `The public portfolio includes ${products.map((product) => product.name).join(", ")}. Each product has its own purpose and availability status. A product described as in development or coming soon is not a claim of general availability.` : "Current product information is available on the public portfolio page.", source: "/products", sourceLabel: "Product portfolio" },
     { id: "availability", question: "How can I check whether a product is available?", answer: "Read the current product page and contact KRAVIA about access. Public product information does not by itself confirm a launch date, price, service commitment or access entitlement.", source: "/contact", sourceLabel: "Contact KRAVIA" },
     { id: "contact", question: "How do I contact KRAVIA?", answer: `Use the Contact page for business, product, partnership or corporate enquiries. The published corporate email is ${publicCompanyInformation.email.value}. Security concerns should use the dedicated security-reporting route, not a public social comment.`, source: "/contact", sourceLabel: "Contact and enquiry routes" },
@@ -45,7 +53,10 @@ export function companyFaqMarkdown(): string {
 }
 
 export function llmsIndex(): string {
-  return `# KRAVIA PRIVATE LIMITED\n\n> ${companyNarrative.summary}\n\nOfficial website: ${absolute("/")}\n\nThis is a public reading guide. It does not grant access to private records, authorize transactions, or imply that a product is generally available. Refer to the linked public pages for current details.\n\n## Company and products\n\n- ${link("Company questions and answers (Markdown)", "/company/faq.md")}: company identity, public products, status and contact routes.\n- ${link("About KRAVIA", "/company/about")}\n- ${link("Startup and product-company profile", "/company/startup-profile")}\n- ${link("Corporate information", "/company/corporate-information")}\n- ${link("Public product portfolio", "/products")}\n${discoveryProducts().map((product) => `- ${link(product.name, product.href)}: ${product.category}; ${product.status}.`).join("\n")}\n\n## Official sources\n\n- ${link("Newsroom", "/newsroom")}\n- ${link("Trust Center", "/trust")}\n- ${link("Legal policies", "/legal")}\n- ${link("Contact", "/contact")}\n- ${link("Sitemap", "/sitemap.xml")}\n\n## Optional\n\n- ${link("Expanded public overview", "/llms-full.txt")}: the same public FAQ and product information in one text document.\n`;
+  const leaders = publishedTeam().map((person) =>
+    `- ${link(person.name, profilePath(person))}: ${person.biography[0]}`
+  ).join("\n");
+  return `# KRAVIA PRIVATE LIMITED\n\n> ${companyNarrative.summary}\n\nOfficial website: ${absolute("/")}\n\nThis is a public reading guide. It does not grant access to private records, authorize transactions, or imply that a product is generally available. Refer to the linked public pages for current details.\n\n## Leadership\n\n- ${link("Leadership and team", leadershipPath)}\n${leaders}\n\n## Company and products\n\n- ${link("Company questions and answers (Markdown)", "/company/faq.md")}: company identity, leadership, public products, status and contact routes.\n- ${link("About KRAVIA", "/company/about")}\n- ${link("Startup and product-company profile", "/company/startup-profile")}\n- ${link("Corporate information", "/company/corporate-information")}\n- ${link("Public product portfolio", "/products")}\n${discoveryProducts().map((product) => `- ${link(product.name, product.href)}: ${product.category}; ${product.status}.`).join("\n")}\n\n## Official sources\n\n- ${link("Newsroom", "/newsroom")}\n- ${link("Trust Center", "/trust")}\n- ${link("Legal policies", "/legal")}\n- ${link("Contact", "/contact")}\n- ${link("Sitemap", "/sitemap.xml")}\n\n## Optional\n\n- ${link("Expanded public overview", "/llms-full.txt")}: the public FAQ, leadership and product information in one text document.\n`;
 }
 
 export function discoveryTextResponse(body: string, canonicalPath: string, markdown = false, production = isProductionSite): Response {

@@ -50,7 +50,7 @@ describe("Leadership & Team", () => {
     expect(html).toContain("Chief Revenue Officer &amp; Chief Digital Officer");
     expect(renderToStaticMarkup(<LeadershipPreview />)).toContain("CRO &amp; CDO");
     expect(leadershipJsonLd(origin)["@graph"]).toContainEqual(expect.objectContaining({
-      "@id": teamPersonId(origin, anand.id), jobTitle: anand.title, email: anand.email,
+      "@id": teamPersonId(origin, anand.id), jobTitle: ["Chief Revenue Officer", "Chief Digital Officer"], email: anand.email,
     }));
   });
 
@@ -152,7 +152,7 @@ describe("Leadership & Team", () => {
       expect(person).not.toHaveProperty("image");
       expect(person).not.toHaveProperty("sameAs");
       expect(person).not.toHaveProperty("email");
-      expect(person).toHaveProperty("worksFor", { "@id": `${origin}#organization` });
+      expect(person).toHaveProperty("worksFor", { "@id": `${origin}#organization`, "@type": "Corporation", name: "KRAVIA PRIVATE LIMITED" });
     }
     expect(schema["@graph"].some((entry) => ["Organization", "Corporation"].includes(entry["@type"]))).toBe(false);
   });
@@ -192,16 +192,21 @@ describe("Leadership & Team", () => {
     }
   });
 
-  it("links preview names and avatars to the supplied portfolio or profile anchor", () => {
+  it("links the directory and previews to the profiles and keeps old anchors working", () => {
     const html = renderToStaticMarkup(<LeadershipPreview />);
-    for (const person of teamProfiles) expect(html).toContain(`href="${person.portfolio ?? `${leadershipPath}#${person.id}`}"`);
+    const directory = renderToStaticMarkup(<LeadershipContent />);
+    for (const person of teamProfiles) {
+      expect(html).toContain(`href="${leadershipPath}/${person.id}"`);
+      expect(directory).toContain(`href="${leadershipPath}/${person.id}"`);
+      expect(directory).toContain(`id="${person.id}"`);
+    }
     expect(html).toContain(`href="${leadershipPath}"`);
   });
 
   it("integrates both managed and fallback company pages, footer, sitemap and metadata", () => {
     expect(source("app/(public)/[...segments]/page.tsx").match(/<LeadershipPreview \/>/g)).toHaveLength(2);
     expect(source("components/footer.tsx")).toContain('["Leadership & Team", "/company/leadership"]');
-    expect(source("app/sitemap.ts")).toContain('"company/leadership"');
+    expect(source("app/sitemap.ts")).toContain("leadershipPath, ...profiles.map(profilePath)");
     const route = source("app/(public)/company/leadership/page.tsx");
     expect(route).toContain("publicPageRobots(isProductionSite)");
     expect(route).toContain("alternates: { canonical: leadershipPath }");

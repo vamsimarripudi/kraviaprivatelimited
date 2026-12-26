@@ -1,0 +1,24 @@
+.page { color: var(--ink); padding-block: 1rem clamp(3rem, 6vw, 6rem); }
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; color: var(--ink-2); font-size: .8rem; }
+.crumbs a { display: inline-flex; align-items: center; min-height: 44px; }
+.crumbs a::after { content: "/"; padding-inline: .85rem; opacity: .55; }
+.heading { display: flex; gap: clamp(1.5rem, 4vw, 4rem); align-items: center; padding-block: clamp(2rem, 4.5vw, 4.5rem); }
+.eyebrow { color: var(--ink-2); font: 600 .75rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .1em; margin: 0; }
+.heading h1 { margin: .8rem 0; font-size: clamp(2.1rem, 4.8vw, 4.9rem); font-weight: 500; letter-spacing: -.05em; line-height: 1.06; overflow-wrap: anywhere; text-wrap: balance; }
+.role { color: var(--ink-2); margin: 0; font-size: clamp(1.06rem, 1.5vw, 1.35rem); line-height: 1.5; }
+.details { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(15rem, 1fr); gap: clamp(2rem, 7vw, 8rem); padding-block: clamp(2rem, 4vw, 3.5rem); border-block: 1px solid var(--line); }
+.biography p { max-width: 62ch; font-size: 1rem; line-height: 1.75; color: var(--ink-2); }
+.biography p:first-of-type { margin: 1rem 0; font-size: clamp(1.25rem, 2.1vw, 1.85rem); line-height: 1.4; color: var(--ink); letter-spacing: -.025em; }
+.contacts { display: flex; flex-wrap: wrap; gap: .35rem 1.55rem; margin-top: 1.25rem; }
+.contacts a, .back { display: inline-flex; align-items: center; gap: .55rem; font-size: .9rem; font-weight: 550; min-height: 44px; overflow-wrap: anywhere; }
+.contacts svg, .back svg { flex: none; width: 1rem; height: 1rem; }
+.page a:hover, .page a:focus-visible { text-decoration: underline; text-underline-offset: .24em; }
+.focus ul { margin: 1rem 0 0; padding: 0; list-style: none; }
+.focus li { padding-block: .9rem; border-top: 1px solid var(--line); line-height: 1.5; }
+.back { margin-top: 1.25rem; }
+@media (max-width: 760px) {
+  .details { grid-template-columns: minmax(0, 1fr); }
+  .heading { flex-direction: column; align-items: flex-start; }
+  .crumbs a::after { padding-inline: .5rem; }
+  .contacts a:first-child { flex-basis: 100%; }
+}

@@ -24,7 +24,12 @@ if (base.hostname !== "www.kraviaprivatelimited.com") {
 }
 
 const results = [];
-const pagePaths = ["/", "/contact", "/support", "/company/about", "/company/startup-profile", "/company/leadership", "/company/faq", "/products/vidyaluma", "/products/nicerole", "/products/yukta", "/products/vorio"];
+const profileRoot = "/company/leadership/";
+const leaders = ["vamsi-marripudi", "satish-manohar-pennada", "jaya-satyanarayana-mangam", "anand-kumar-gowripattapu"];
+const profilePaths = leaders.map((id) => profileRoot + id);
+const anandPath = profileRoot + "anand-kumar-gowripattapu";
+const anandAnswer = "Anand Kumar Gowripattapu is the Chief Revenue Officer (CRO) and Chief Digital Officer (CDO) of KRAVIA PRIVATE LIMITED.";
+const pagePaths = ["/", "/contact", "/support", "/company", "/company/about", "/company/startup-profile", "/company/leadership", ...profilePaths, "/company/faq", "/products/vidyaluma", "/products/nicerole", "/products/yukta", "/products/vorio"];
 let faqHtml = "";
 for (const path of pagePaths) {
   const { response, body } = await get(path);
@@ -37,6 +42,7 @@ for (const path of pagePaths) {
   assert.equal(new URL(canonicals[0].href).toString(), new URL(path, canonicalOrigin).toString(), `${path}: wrong canonical`);
   assert(metas.some((meta) => meta.property === "og:site_name" && meta.content === "KRAVIA"), `${path}: wrong site name`);
   assert(metas.some((meta) => meta.name === "robots" && /index/.test(meta.content) && !/noindex/.test(meta.content)), `${path}: wrong robots metadata`);
+  assert(!metas.some((meta) => meta.name === "robots" && /noindex/i.test(meta.content)), `${path}: conflicting robots metadata`);
   assert(links.some((link) => link.rel === "icon" && link.href.startsWith("/icon.png")), `${path}: original favicon missing`);
   const structured = [...body.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map((match) => JSON.parse(match[1]));
   const websites = structured.filter((item) => item["@type"] === "WebSite");
@@ -46,6 +52,27 @@ for (const path of pagePaths) {
   assert.equal(new URL(websites[0].url).origin, canonicalOrigin);
   const organization = structured.find((item) => item["@type"] === "Corporation");
   assert.equal(organization?.sameAs?.length, 4, `${path}: corporate profile identity missing`);
+  if (["/company", "/company/about", "/company/leadership", "/company/faq"].includes(path)) {
+    const destinations = tags(body, "a").map((link) => link.href);
+    for (const profile of profilePaths) assert(destinations.includes(profile), `${path}: missing link to ${profile}`);
+  }
+  if (profilePaths.includes(path)) {
+    const page = structured.find((item) => item["@type"] === "ProfilePage");
+    assert.equal(page?.url, canonicalOrigin + path);
+    const person = page.mainEntity;
+    assert.equal(person["@type"], "Person");
+    assert.equal(person.url, page.url);
+    assert.equal(person.worksFor["@id"], organization["@id"]);
+    assert.equal(person.worksFor.name, organization.legalName);
+    assert([...organization.member, ...organization.founder].some((ref) => ref["@id"] === person["@id"]));
+    assert(metas.some((m) => m.property === "og:image" && m.content === person.image));
+    if (path === anandPath) {
+      assert.deepEqual(person.jobTitle, ["Chief Revenue Officer", "Chief Digital Officer"]);
+      assert.equal(person.email, "ak@kraviaprivatelimited.com");
+      assert.deepEqual(person.sameAs, ["https://www.linkedin.com/in/anand-gowripattapu-354667451/"]);
+      assert(body.replace(/<script\b[\s\S]*?<\/script>/gi, "").includes(anandAnswer), "Anand's role must be visible without JavaScript");
+    }
+  }
   if (path === "/company/startup-profile") {
     assert(body.includes("proprietary software"), "Startup profile must identify product ownership");
     assert(body.includes("/products/vidyaluma"), "Startup profile must link to the flagship product");
@@ -53,7 +80,8 @@ for (const path of pagePaths) {
   if (path === "/company/faq") {
     faqHtml = body;
     const faq = structured.find((item) => item["@type"] === "FAQPage");
-    assert.equal(faq?.mainEntity?.length, 9, "FAQ must include transparent business-model and company-classification answers");
+    assert.equal(faq?.mainEntity?.length, 9 + leaders.length, "Expected company and leadership answers");
+    assert(faq.mainEntity.some((item) => item.name === "Who is Anand Kumar Gowripattapu?" && item.acceptedAnswer.text === anandAnswer));
     assert(faq.mainEntity.some((item) => item.name.includes("consultancy")));
     assert(faq.mainEntity.some((item) => item.name.includes("business model")));
     const text = decode(body.replace(/<script\b[\s\S]*?<\/script>/gi, "").replace(/<[^>]*>/g, ""));
@@ -61,6 +89,16 @@ for (const path of pagePaths) {
     assert(links.some((link) => link.rel === "alternate" && link.type === "text/markdown" && link.href.endsWith("/company/faq.md")));
   }
   results.push({ check: "rendered-public-page", path, result: "PASS" });
+}
+
+if (base.hostname !== "www.kraviaprivatelimited.com") {
+  // Next can start streaming before notFound() resolves. Both cases must exclude the page from search.
+  const missing = await fetch(new URL(profileRoot + "unpublished-test", base), { signal: AbortSignal.timeout(25000) });
+  const html = await missing.text();
+  assert([200, 404].includes(missing.status));
+  assert(tags(html, "meta").some((meta) => meta.name === "robots" && /noindex/i.test(meta.content)));
+  assert(!html.includes('"@type":"ProfilePage"'));
+  results.push({ check: "unknown-profile-excluded", result: "PASS" });
 }
 
 const { body: robots } = await get("/robots.txt");
@@ -81,6 +119,8 @@ const urls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => decode(m
 assert(urls.length > 10);
 assert.equal(new Set(urls).size, urls.length, "Duplicate sitemap URLs");
 assert(urls.includes(`${canonicalOrigin}/company/faq`));
+for (const path of profilePaths) assert(urls.includes(canonicalOrigin + path), `Missing profile ${path}`);
+assert(sitemap.includes(`<image:loc>${canonicalOrigin}/team/anand-kumar-gowripattapu.webp</image:loc>`));
 assert(urls.includes(`${canonicalOrigin}/company/startup-profile`), "Startup profile must be listed in public sitemap");
 for (const value of urls) {
   const url = new URL(value);
@@ -96,6 +136,7 @@ for (const path of ["/llms.txt", "/llms-full.txt", "/company/faq.md"]) {
   const { response, body } = await get(path);
   assert.match(response.headers.get("content-type") || "", path.endsWith(".md") ? /text\/markdown/ : /text\/plain/);
   assert(body.startsWith("# KRAVIA"));
+  assert(body.includes(anandAnswer) && body.includes(canonicalOrigin + anandPath), `${path}: missing leadership source`);
   assert(!body.includes("<html"));
   assert(body.includes(canonicalOrigin));
   assert(!body.includes("https://kraviaprivatelimited.com"));
@@ -114,7 +155,10 @@ for (const agent of ["Googlebot", "bingbot", "OAI-SearchBot", "PerplexityBot", "
   const { body } = await get("/", agent);
   assert(body.includes('"@type":"WebSite"'));
   assert(body.includes('"name":"KRAVIA"'));
-  results.push({ check: "public-user-agent-response", agent, result: "PASS" });
+  const profile = await get(anandPath, agent);
+  assert(profile.body.replace(/<script\b[\s\S]*?<\/script>/gi, "").includes(anandAnswer), `${agent}: leadership answer missing`);
+  assert(!/noindex/i.test(profile.response.headers.get("x-robots-tag") || ""));
+  results.push({ check: "home-and-leadership-user-agent-response", agent, result: "PASS" });
 }
 
 console.log(JSON.stringify({ target: base.origin, checks: results.length, status: "PASS", results }, null, 2));
