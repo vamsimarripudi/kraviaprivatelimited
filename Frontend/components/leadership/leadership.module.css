@@ -34,7 +34,7 @@
 .people { padding-block: clamp(2.75rem, 4.5vw, 4.5rem) 2.5rem; scroll-margin-top: 7rem; }
 .sectionHeading { display: flex; justify-content: space-between; align-items: end; gap: 2rem; margin-bottom: 2rem; }
 .sectionHeading > p { max-width: 34ch; margin: 0; color: var(--ink-2); font-size: .97rem; line-height: 1.75; }
-.founders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1.5rem, 4vw, 4rem); }
+.profileGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1.5rem, 4vw, 4rem); }
 .profile { min-width: 0; scroll-margin-top: 7rem; }
 .portrait { display: grid; place-items: center; width: 128px; height: 128px; aspect-ratio: 1; flex: none; overflow: hidden; border-radius: 50%; border: 1px solid var(--line); background: var(--mist); box-shadow: 0 0 0 5px var(--paper); }
 .portrait img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -49,8 +49,6 @@
 .responsibilities { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; margin: 0; padding: 0; }
 .responsibilities li { padding: .45rem .65rem; background: var(--mist); color: var(--ink); font-size: .78rem; line-height: 1.5; }
 .team { padding-block: 2.25rem 3.25rem; border-top: 1px solid var(--line); }
-.team .profile { max-width: 58rem; }
-.team .profileBody { padding-top: .5rem; }
 .working { padding-block: 2.75rem; background: var(--mist); }
 .workingGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); }
 .workingGrid article { padding: 1.5rem 1.5rem 0 0; border-right: 1px solid var(--line); }
@@ -76,7 +74,7 @@
   .closing { align-items: start; flex-direction: column; }
 }
 @media (max-width: 760px) {
-  .heroGrid, .about, .flagshipGrid, .founders, .team .profile, .workingGrid, .preview { grid-template-columns: 1fr; }
+  .heroGrid, .about, .flagshipGrid, .profileGrid, .workingGrid, .preview { grid-template-columns: 1fr; }
   .hero { padding-bottom: 2rem; }
   .breadcrumbs { margin-bottom: 1.25rem; }
   .hero h1 { font-size: clamp(2.1rem, 9vw, 3.75rem); }
@@ -84,7 +82,7 @@
   .stageCard h2 { font-size: 1.875rem; }
   .about { padding-block: 2.25rem; }
   .people { padding-top: 2.75rem; }
-  .founders { gap: 2.75rem; }
+  .profileGrid { gap: 2.75rem; }
   .portrait { width: 104px; height: 104px; }
   .team { padding-block: 2rem 2.75rem; }
 

@@ -12,12 +12,12 @@ const source = (path: string) => readFileSync(resolve(process.cwd(), path), "utf
 
 // These tests exercise the same components used by the public route, not duplicate markup.
 describe("Leadership & Team", () => {
-  it("publishes the three owner-supplied names and separates founders from the team", () => {
+  it("publishes the four owner-supplied names and separates founders from the team", () => {
     const people = publishedTeam();
-    expect(people.map((person) => person.name)).toEqual(["Vamsi Marripudi", "Satish Manohar Pennada", "Jaya Satyanarayana Mangam"]);
+    expect(people.map((person) => person.name)).toEqual(["Vamsi Marripudi", "Satish Manohar Pennada", "Jaya Satyanarayana Mangam", "Anand Kumar Gowripattapu"]);
     expect(people.filter((person) => person.group === "founder")).toHaveLength(2);
-    expect(people.filter((person) => person.group === "team")).toHaveLength(1);
-    expect(new Set(people.map((person) => person.id)).size).toBe(3);
+    expect(people.filter((person) => person.group === "team")).toHaveLength(2);
+    expect(new Set(people.map((person) => person.id)).size).toBe(4);
   });
 
   it("keeps the selected titles and Vamsi's hands-on execution explicit", () => {
@@ -25,14 +25,33 @@ describe("Leadership & Team", () => {
     expect(teamProfiles[0].disciplines).toContain("Product Architect");
     expect(teamProfiles[1].title).toBe("Co-Founder, CEO & CFO");
     expect(teamProfiles[2].title).toBe("Chief Operating Officer (COO)");
-    expect(teamProfiles[2].roleDetail).toContain("Frontend development");
+    expect(teamProfiles[2].roleDetail).toBe("Company operations");
     expect(teamProfiles[2].disciplines).toContain("Operations");
-    expect(teamProfiles[2].responsibilities).toContain("Company operations coordination");
+    expect(teamProfiles[2].responsibilities).toContain("Operational planning");
     const jayaProfile = JSON.stringify(teamProfiles[2]).toLowerCase();
     expect(jayaProfile).not.toContain("marketing");
     expect(jayaProfile).not.toContain("sales");
+    expect(jayaProfile).not.toMatch(/frontend|company secretary|developer/);
+    expect(startupOverview.paragraphs.join(" ")).not.toMatch(/three-person|frontend/i);
     expect(startupOverview.paragraphs.join(" ")).toContain("Jaya coordinates operations");
     expect(startupOverview.paragraphs.join(" ")).toContain("Vamsi leads product planning and day-to-day technical execution");
+  });
+
+  it("identifies Anand as the revenue and digital officer on the page and in the company preview", () => {
+    const anand = teamProfiles[3];
+    expect(anand).toMatchObject({
+      group: "team",
+      id: "anand-kumar-gowripattapu",
+      title: "CRO & CDO",
+      roleDetail: "Chief Revenue Officer & Chief Digital Officer",
+      email: "ak@kraviaprivatelimited.com",
+    });
+    const html = renderToStaticMarkup(<LeadershipContent />);
+    expect(html).toContain("Chief Revenue Officer &amp; Chief Digital Officer");
+    expect(renderToStaticMarkup(<LeadershipPreview />)).toContain("CRO &amp; CDO");
+    expect(leadershipJsonLd(origin)["@graph"]).toContainEqual(expect.objectContaining({
+      "@id": teamPersonId(origin, anand.id), jobTitle: anand.title, email: anand.email,
+    }));
   });
 
   it("publishes Jaya's COO title consistently in leadership cards and structured data", () => {
@@ -61,7 +80,7 @@ describe("Leadership & Team", () => {
     }
     expect(html.match(/<h1[ >]/g)).toHaveLength(1);
     expect(html.match(/data-team-group="founder"/g)).toHaveLength(2);
-    expect(html.match(/data-team-group="team"/g)).toHaveLength(1);
+    expect(html.match(/data-team-group="team"/g)).toHaveLength(2);
     expect(html).toContain("Pre-revenue");
     expect(html).toContain("Our flagship product");
     expect(html).toContain("In development");
@@ -126,8 +145,8 @@ describe("Leadership & Team", () => {
   });
 
   it("omits absent portraits and unprovided professional links from structured data", () => {
-    const schema = leadershipJsonLd(origin, teamProfiles.map((person) => ({ ...person, portrait: null, email: null, linkedIn: null, portfolio: null })));
-    expect(schema["@graph"]).toHaveLength(4);
+    const schema = leadershipJsonLd(origin, teamProfiles.map((person) => ({ ...person, portrait: null, email: null, linkedIn: null, instagram: undefined, x: undefined, portfolio: null })));
+    expect(schema["@graph"]).toHaveLength(5);
     const people = schema["@graph"].filter((entry) => entry["@type"] === "Person");
     for (const person of people) {
       expect(person).not.toHaveProperty("image");
@@ -138,10 +157,10 @@ describe("Leadership & Team", () => {
     expect(schema["@graph"].some((entry) => ["Organization", "Corporation"].includes(entry["@type"]))).toBe(false);
   });
 
-  it("connects only the two founders and the key team member to the existing company entity", () => {
+  it("connects both founders and both team members to the existing company entity", () => {
     expect(leadershipRelationships(origin)).toEqual({
       founder: teamProfiles.slice(0, 2).map((person) => ({ "@id": teamPersonId(origin, person.id) })),
-      member: [{ "@id": teamPersonId(origin, teamProfiles[2].id) }],
+      member: teamProfiles.slice(2).map((person) => ({ "@id": teamPersonId(origin, person.id) })),
     });
     expect(source("components/structured-data.tsx")).toContain("...leadershipRelationships(siteUrl)");
   });
@@ -154,23 +173,23 @@ describe("Leadership & Team", () => {
     expect(JSON.parse(serialized)).toEqual(value);
   });
 
-  it("renders approved contact icons and does not invent a LinkedIn profile for Jaya", () => {
-    const people = publishedTeam();
-    expect(people.map((person) => person.email)).toEqual([
-      "Vamsi@kraviaprivatelimited.com",
-      "Satish@kraviaprivatelimited.com",
-      "Satyanarayana@kraviaprivatelimited.com",
-    ]);
-    expect(people.map((person) => person.linkedIn)).toEqual([
-      "https://linkedin.com/in/vamsimarripudi/",
-      "https://linkedin.com/in/satish-manohar-9699a2253/",
-      null,
-    ]);
+  it("keeps the approved contact links on the correct profile and drops sharing parameters", () => {
     const markup = renderToStaticMarkup(<LeadershipContent />);
-    expect(markup.match(/href="mailto:/g)).toHaveLength(3);
-    expect(markup.match(/aria-label="View [^"]+ on LinkedIn"/g)).toHaveLength(2);
-    expect(markup).toContain("target=\"_blank\" rel=\"noopener noreferrer\"");
-    expect(markup).not.toContain('aria-label="View Jaya Satyanarayana Mangam on LinkedIn"');
+    for (const person of publishedTeam()) {
+      const card = markup.split(`<article id="${person.id}"`)[1].split("</article>")[0];
+      expect(card).toContain(`href="mailto:${person.email}"`);
+      expect(card).toContain(`href="${person.linkedIn}" target="_blank" rel="noopener noreferrer"`);
+      expect(card).toContain(`aria-label="View ${person.name} on LinkedIn"`);
+      if (person.id === "vamsi-marripudi") {
+        expect(card).toContain('href="https://www.instagram.com/vamsi.compile/" target="_blank" rel="noopener noreferrer"');
+        expect(card).toContain('href="https://x.com/myselfvamsi27" target="_blank" rel="noopener noreferrer"');
+        expect(card).toContain('aria-label="View Vamsi Marripudi on Instagram"');
+        expect(card).toContain('aria-label="View Vamsi Marripudi on X"');
+      } else {
+        expect(card).not.toMatch(/instagram\.com|x\.com/);
+      }
+      expect(card).not.toMatch(/utm_|evlk=/);
+    }
   });
 
   it("links preview names and avatars to the supplied portfolio or profile anchor", () => {

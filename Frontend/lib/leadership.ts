@@ -20,13 +20,15 @@ export type TeamProfile = {
   portrait: LeadershipImage | null;
   email: string | null;
   linkedIn: `https://www.linkedin.com/in/${string}` | `https://linkedin.com/in/${string}` | null;
+  instagram?: `https://www.instagram.com/${string}`;
+  x?: `https://x.com/${string}`;
   portfolio?: `https://${string}` | null;
   publicationStatus: "approved" | "draft";
 };
 
 export const leadershipPath = "/company/leadership";
 export const leadershipTitle = "Leadership & Team";
-export const leadershipDescription = "Meet KRAVIA's leadership: Founder & CTO Vamsi Marripudi, Co-Founder & CEO Satish Manohar Pennada, and COO Jaya Satyanarayana Mangam.";
+export const leadershipDescription = "Meet Vamsi Marripudi, Satish Manohar Pennada, Jaya Satyanarayana Mangam and Anand Kumar Gowripattapu, the people leading KRAVIA.";
 
 export const startupOverview = {
   heading: "The people building KRAVIA.",
@@ -35,7 +37,7 @@ export const startupOverview = {
   founded: "2026",
   paragraphs: [
     "KRAVIA PRIVATE LIMITED is a product-focused technology company developing software, intelligent systems and digital infrastructure around practical organisational needs. We are currently in our pre-revenue product development stage, with VidyaLuma as our flagship product.",
-    "Our three-person team covers product architecture, backend and frontend engineering, and company operations. Vamsi leads product planning and day-to-day technical execution, Satish focuses on backend engineering and VidyaLuma AI Tutor development, and Jaya coordinates operations alongside frontend development and product requirements.",
+    "Vamsi leads product planning and day-to-day technical execution. Satish oversees the business and its finances while developing backend services for the VidyaLuma AI Tutor. Jaya coordinates operations across the company. Anand leads revenue and digital strategy.",
   ],
 } as const;
 
@@ -63,6 +65,8 @@ export const teamProfiles: readonly TeamProfile[] = [
     portrait: { src: "/team/vamsi-marripudi.webp", width: 256, height: 256, objectPosition: "50% 50%" },
     email: "Vamsi@kraviaprivatelimited.com",
     linkedIn: "https://linkedin.com/in/vamsimarripudi/",
+    instagram: "https://www.instagram.com/vamsi.compile/",
+    x: "https://x.com/myselfvamsi27",
     portfolio: null,
     publicationStatus: "approved",
   },
@@ -91,23 +95,51 @@ export const teamProfiles: readonly TeamProfile[] = [
     initials: "JM",
     group: "team",
     title: "Chief Operating Officer (COO)",
-    roleDetail: "Operations leadership · Frontend development",
-    disciplines: ["Operations", "Frontend Development", "Product Documentation"],
+    roleDetail: "Company operations",
+    disciplines: ["Operations", "Planning", "Team Coordination"],
     biography: [
-      "Jaya Satyanarayana Mangam serves as Chief Operating Officer of KRAVIA PRIVATE LIMITED. He coordinates company operations, product requirements and frontend development.",
-      "His work connects operational responsibilities, implementation-ready requirements and frontend execution with the engineering team, supporting clear ownership and accountable product delivery.",
+      "Jaya Satyanarayana Mangam leads day-to-day operations at KRAVIA PRIVATE LIMITED.",
+      "He turns company priorities into work plans, coordinates responsibilities across teams and follows up on delivery.",
     ],
-    responsibilities: ["Company operations coordination", "Frontend development", "Product requirements and documentation", "Engineering hand-offs"],
-    contribution: "Operations Coordination & Frontend Development",
+    responsibilities: ["Operational planning", "Team coordination", "Delivery tracking"],
+    contribution: "Operational Planning & Coordination",
     portrait: { src: "/team/jaya-satyanarayana-mangam.webp", width: 256, height: 256, objectPosition: "50% 50%" },
     email: "Satyanarayana@kraviaprivatelimited.com",
-    linkedIn: null,
+    linkedIn: "https://www.linkedin.com/in/jaya-satyanarayana-mangam-04b763451/",
+    publicationStatus: "approved",
+  },
+  {
+    id: "anand-kumar-gowripattapu",
+    name: "Anand Kumar Gowripattapu",
+    initials: "AKG",
+    group: "team",
+    title: "CRO & CDO",
+    roleDetail: "Chief Revenue Officer & Chief Digital Officer",
+    disciplines: ["Revenue", "Digital Strategy", "Customer Engagement"],
+    biography: [
+      "Anand Kumar Gowripattapu serves as Chief Revenue Officer and Chief Digital Officer of KRAVIA PRIVATE LIMITED.",
+      "He leads revenue planning and shapes how customers discover and engage with KRAVIA’s products through digital channels.",
+    ],
+    responsibilities: ["Revenue planning", "Digital strategy", "Customer outreach"],
+    contribution: "Revenue Growth & Digital Strategy",
+    portrait: { src: "/team/anand-kumar-gowripattapu.webp", width: 256, height: 256, objectPosition: "50% 50%" },
+    email: "ak@kraviaprivatelimited.com",
+    linkedIn: "https://www.linkedin.com/in/anand-gowripattapu-354667451/",
     publicationStatus: "approved",
   },
 ];
 
 export function publishedTeam(profiles: readonly TeamProfile[] = teamProfiles): readonly TeamProfile[] {
   return profiles.filter((profile) => profile.publicationStatus === "approved");
+}
+
+const profileNetworks = [["linkedIn", "LinkedIn"], ["instagram", "Instagram"], ["x", "X"]] as const;
+
+export function profileSocialLinks(person: TeamProfile) {
+  return profileNetworks.flatMap(([platform, label]) => {
+    const href = person[platform];
+    return href ? [{ platform, label, href }] : [];
+  });
 }
 
 export function teamPersonId(origin: string, id: string): string {
@@ -138,18 +170,22 @@ export function leadershipJsonLd(origin: string, profiles: readonly TeamProfile[
         about: { "@id": `${base}#organization` },
         mainEntity: people.map((person) => ({ "@id": teamPersonId(base, person.id) })),
       },
-      ...people.map((person) => ({
-        "@type": "Person",
-        "@id": teamPersonId(base, person.id),
-        name: person.name,
-        url: teamPersonId(base, person.id),
-        jobTitle: person.title,
-        ...(person.email ? { email: person.email } : {}),
-        description: person.biography.join(" "),
-        worksFor: { "@id": `${base}#organization` },
-        ...(person.portrait ? { image: `${base}${person.portrait.src}` } : {}),
-        ...((person.linkedIn || person.portfolio) ? { sameAs: [person.linkedIn, person.portfolio].filter(Boolean) } : {}),
-      })),
+      ...people.map((person) => {
+        const sameAs: string[] = profileSocialLinks(person).map((link) => link.href);
+        if (person.portfolio) sameAs.push(person.portfolio);
+        return {
+          "@type": "Person",
+          "@id": teamPersonId(base, person.id),
+          name: person.name,
+          url: teamPersonId(base, person.id),
+          jobTitle: person.title,
+          ...(person.email ? { email: person.email } : {}),
+          description: person.biography.join(" "),
+          worksFor: { "@id": `${base}#organization` },
+          ...(person.portrait ? { image: `${base}${person.portrait.src}` } : {}),
+          ...(sameAs.length ? { sameAs } : {}),
+        };
+      }),
     ],
   };
 }

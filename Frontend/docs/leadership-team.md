@@ -1,32 +1,20 @@
-# Leadership & Team — current implementation
+# Leadership & Team
 
-The public route is /company/leadership. Company/About previews, footer navigation, sitemap discovery and structured Person relationships remain. This is a feature branch and has not been deployed.
+The public page at `/company/leadership`, the Company and About previews, and the structured data use the approved profiles in `lib/leadership.ts`. The two founders and two other executives appear in separate sections. Both use a two-column layout on larger screens and a single column on mobile.
 
-## Portraits
+| Profile | Role | Personal social links |
+| --- | --- | --- |
+| Vamsi Marripudi | Founder & CTO | LinkedIn, Instagram, X |
+| Satish Manohar Pennada | Co-Founder, CEO & CFO | LinkedIn |
+| Jaya Satyanarayana Mangam | Chief Operating Officer | LinkedIn |
+| Anand Kumar Gowripattapu | Chief Revenue Officer & Chief Digital Officer | LinkedIn |
 
-Three real images supplied by the owner are assigned in their specified upload order:
+## Portraits and contact links
 
-- First photo → Jaya Satyanarayana Mangam: public/team/jaya-satyanarayana-mangam.webp.
-- Second photo → Vamsi Marripudi: public/team/vamsi-marripudi.webp.
-- Third photo → Satish Manohar Pennada: public/team/satish-manohar-pennada.webp.
+Use the supplied photograph for each person. Store only the optimised 256 × 256 WebP portrait at `public/team/<profile-id>.webp` without personal image metadata. The circular frames measure 128px on desktop, 104px on mobile and 48px in previews. The default portrait is a fallback when an image fails to load.
 
-The images are manually selected head-and-shoulders square crops, resized to 256x256, optimized to WebP and saved without personal image metadata. They appear in 128px circular profile frames on desktop, 104px on mobile and 48px in the Company/About preview. The old neutral default asset remains only as a fallback if a supplied real photo fails to load.
+Profile contact buttons use each person's corporate email and approved social accounts. Store canonical profile URLs without sharing parameters. The same social links appear in the person's structured data. Company and About previews link to the matching profile on the leadership page. Company social links remain separate.
 
-## Approved role and contribution copy
+## Release checks
 
-The previously supplied founder/team titles remain. The current work is documented as:
-- Vamsi — AI Engineering & Product Architecture, with full-stack development and daily technical direction.
-- Satish — Backend Engineering & VidyaLuma AI Tutor Design and Fulfilment.
-- Jaya — Documentation & Requirements.
-
-The company remains described as early-stage and pre-revenue with VidyaLuma as its flagship in development. Product sections retain their existing links. Descriptions of engineering work do not imply a completed AI Tutor launch.
-
-## Temporary link policy
-
-The individual photos and names are not externally linked. Individual email, portfolio and LinkedIn actions are withheld, and absent personal links are excluded from the Person structured data. Company/About previews retain internal profile navigation only. No personal phone numbers have been added.
-
-The previously approved company LinkedIn footer link and existing corporate website contacts are unchanged. A VidyaLuma logo can be integrated when approved and supplied.
-
-## Release gates
-
-Run lint, typecheck, full tests, secret scan and production build from Frontend. Verify image bytes, the deployed-look preview, small-screen crop placement, structured data and SEO. No merge or production deployment until approved and the previously identified dependency-security issue is remediated.
+Run the production dependency audit, secret scan, lint, typecheck, full tests and production build from `Frontend/`. Check portrait hashes, responsive layout, profile anchors, contact destinations and structured data. Publish approved changes only after the production dependency check passes.

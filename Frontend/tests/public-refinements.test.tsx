@@ -9,24 +9,24 @@ import { publicCompanyLinks, publicSocialProfiles } from "../lib/public-links";
 
 const source = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
 const portraitHashes: Record<string, string> = {
+  "anand-kumar-gowripattapu": "629d5013ec861837c4a853661327cd66a96cdf1c4ff0eb9bf7fc5b643fe1a8a0",
   "jaya-satyanarayana-mangam": "072a80ed1c640432481f7be7f8e7f8580b15e308bf35e24771d081e8f917b686",
   "vamsi-marripudi": "a590b794bb76a36347ecbcb6a2ea4db66067ec29f3f9e84935e223f46bdae267",
   "satish-manohar-pennada": "5216a89d22f37364a0ae9b0a66e9fe43c3f25a606fe52c07a1b9510d2db81de5",
 };
 const expectedContributions: Record<string, string> = {
-  "jaya-satyanarayana-mangam": "Operations Coordination & Frontend Development",
+  "jaya-satyanarayana-mangam": "Operational Planning & Coordination",
+  "anand-kumar-gowripattapu": "Revenue Growth & Digital Strategy",
   "vamsi-marripudi": "AI Engineering & Product Architecture",
   "satish-manohar-pennada": "Backend Engineering & VidyaLuma AI Tutor Design and Fulfilment",
 };
 
 describe("real leadership portraits and current contributions", () => {
-  it("maps the first photo to Jaya, second to Vamsi and third to Satish", () => {
+  it("maps all four portraits and contributions to the correct people", () => {
     expect(teamProfiles.map((person) => person.name)).toEqual([
-      "Vamsi Marripudi", "Satish Manohar Pennada", "Jaya Satyanarayana Mangam",
+      "Vamsi Marripudi", "Satish Manohar Pennada", "Jaya Satyanarayana Mangam", "Anand Kumar Gowripattapu",
     ]);
-    expect(Object.keys(portraitHashes)).toEqual([
-      "jaya-satyanarayana-mangam", "vamsi-marripudi", "satish-manohar-pennada",
-    ]);
+    expect(Object.keys(portraitHashes).sort()).toEqual(teamProfiles.map((person) => person.id).sort());
     for (const person of teamProfiles) {
       expect(person.portrait).toMatchObject({
         src: "/team/" + person.id + ".webp",
@@ -61,9 +61,9 @@ describe("real leadership portraits and current contributions", () => {
     expect(createHash("sha256").update(bytes).digest("hex")).toBe("b823e97f8f124ff95cb53f947e12d0a3d70f126c71027c1138d461dc07f9fb9f");
   });
 
-  it("renders three real profile images and clearly labelled current contributions", () => {
+  it("renders four real profile images and clearly labelled current contributions", () => {
     const html = renderToStaticMarkup(<LeadershipContent />);
-    expect(html.match(/data-media-state="image"/g)).toHaveLength(4);
+    expect(html.match(/data-media-state="image"/g)).toHaveLength(5);
     expect(html).not.toContain('data-media-state="default"');
     expect(html).toContain("Current contribution");
     for (const person of teamProfiles) {
@@ -94,17 +94,20 @@ describe("real leadership portraits and current contributions", () => {
       "Vamsi@kraviaprivatelimited.com",
       "Satish@kraviaprivatelimited.com",
       "Satyanarayana@kraviaprivatelimited.com",
+      "ak@kraviaprivatelimited.com",
     ]);
     expect(teamProfiles.map((person) => person.linkedIn)).toEqual([
       "https://linkedin.com/in/vamsimarripudi/",
       "https://linkedin.com/in/satish-manohar-9699a2253/",
-      null,
+      "https://www.linkedin.com/in/jaya-satyanarayana-mangam-04b763451/",
+      "https://www.linkedin.com/in/anand-gowripattapu-354667451/",
     ]);
-    expect(html.match(/href="mailto:/g)).toHaveLength(3);
-    expect(html.match(/aria-label="View [^"]+ on LinkedIn"/g)).toHaveLength(2);
+    expect(html.match(/href="mailto:/g)).toHaveLength(4);
+    expect(html.match(/aria-label="View [^"]+ on LinkedIn"/g)).toHaveLength(4);
     expect(html).not.toContain("tel:");
     expect(html).not.toContain("vamsimarripudi.me");
-    expect(html).not.toContain('aria-label="View Jaya Satyanarayana Mangam on LinkedIn"');
+    expect(html).toContain('aria-label="View Jaya Satyanarayana Mangam on LinkedIn"');
+    expect(html).toContain('aria-label="View Anand Kumar Gowripattapu on LinkedIn"');
     expect(preview).not.toContain("mailto:");
     expect(preview).not.toContain("vamsimarripudi.me");
     expect(source("components/leadership/leadership-content.tsx")).toContain("profileLinks");
@@ -121,7 +124,7 @@ describe("real leadership portraits and current contributions", () => {
     const schema = JSON.parse(JSON.stringify(leadershipJsonLd("https://www.kraviaprivatelimited.com")));
     const graph: Array<Record<string, unknown>> = schema["@graph"];
     const people = graph.filter((entry) => entry["@type"] === "Person");
-    expect(people).toHaveLength(3);
+    expect(people).toHaveLength(4);
     for (const person of teamProfiles) {
       const entry = people.find((candidate) => candidate.name === person.name);
       expect(entry).toMatchObject({
@@ -129,8 +132,10 @@ describe("real leadership portraits and current contributions", () => {
         jobTitle: person.title,
       });
       expect(entry).toHaveProperty("email", person.email);
-      if (person.linkedIn) expect(entry).toHaveProperty("sameAs", [person.linkedIn]);
-      else expect(entry).not.toHaveProperty("sameAs");
+      const links = person.id === "vamsi-marripudi"
+        ? [person.linkedIn, "https://www.instagram.com/vamsi.compile/", "https://x.com/myselfvamsi27"]
+        : [person.linkedIn];
+      expect(entry).toHaveProperty("sameAs", links);
       expect(entry).not.toHaveProperty("telephone");
     }
   });

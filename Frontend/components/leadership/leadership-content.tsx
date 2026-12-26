@@ -1,11 +1,13 @@
 import Link from "next/link";
-import { ArrowDownRight, ArrowUpRight, Linkedin, Mail } from "lucide-react";
-import { leadershipAssets, leadershipPath, publishedTeam, startupOverview, type TeamProfile } from "../../lib/leadership";
+import { ArrowDownRight, ArrowUpRight, Mail } from "lucide-react";
+import { leadershipAssets, leadershipPath, profileSocialLinks, publishedTeam, startupOverview, type TeamProfile } from "../../lib/leadership";
 import { vidyaLumaProduct } from "../../lib/products/vidyaluma";
+import { SocialIcon } from "../social-icon";
 import { LeadershipMedia } from "./leadership-media";
 import styles from "./leadership.module.css";
 
 function Profile({ person }: { person: TeamProfile }) {
+  const socialLinks = profileSocialLinks(person);
   return (
     <article id={person.id} className={styles.profile} aria-labelledby={`${person.id}-name`} data-team-group={person.group}>
       <header className={styles.profileHeader}>
@@ -15,10 +17,15 @@ function Profile({ person }: { person: TeamProfile }) {
           <h3 id={person.id + "-name"}>{person.name}</h3>
           <p className={styles.role}>{person.title}</p>
           <p className={styles.roleDetail}>{person.roleDetail}</p>
-          {(person.email || person.linkedIn) && (
+          {(person.email || socialLinks.length > 0) && (
             <div className={styles.profileLinks} role="group" aria-label={`${person.name} contact links`}>
               {person.email && <a className={styles.profileLink} href={`mailto:${person.email}`} aria-label={`Email ${person.name} at ${person.email}`} title={person.email}><Mail aria-hidden="true" /></a>}
-              {person.linkedIn && <a className={styles.profileLink} href={person.linkedIn} target="_blank" rel="noopener noreferrer" aria-label={`View ${person.name} on LinkedIn`} title={`LinkedIn — ${person.name}`}><Linkedin aria-hidden="true" /></a>}
+              {socialLinks.map(({ platform, label, href }) => (
+                <a key={platform} className={styles.profileLink} href={href} target="_blank" rel="noopener noreferrer"
+                  aria-label={`View ${person.name} on ${label}`} title={`${label} — ${person.name}`}>
+                  <SocialIcon platform={platform} />
+                </a>
+              ))}
             </div>
           )}
           <div className={styles.currentFocus}><span>Current contribution</span><strong>{person.contribution}</strong></div>
@@ -73,12 +80,12 @@ export function LeadershipContent() {
 
       <section id="founding-team" className={`${styles.people} shell`} aria-labelledby="founding-team-title">
         <div className={styles.sectionHeading}><div><p className={styles.kicker}>03 / Founding leadership</p><h2 id="founding-team-title">Two founders.<br /><em>Shared direction.</em></h2></div><p>Technology and product execution sit alongside executive and financial oversight, with clear responsibilities across the founding team.</p></div>
-        <div className={styles.founders}>{founders.map((person) => <Profile key={person.id} person={person} />)}</div>
+        <div className={styles.profileGrid}>{founders.map((person) => <Profile key={person.id} person={person} />)}</div>
       </section>
 
       <section className={`${styles.team} shell`} aria-labelledby="key-team-title">
-        <div className={styles.sectionHeading}><div><p className={styles.kicker}>04 / Our team</p><h2 id="key-team-title">Connecting product<br /><em>and operations.</em></h2></div><p>Coordinating company operations, frontend work and clear requirements for engineering.</p></div>
-        {team.map((person) => <Profile key={person.id} person={person} />)}
+        <div className={styles.sectionHeading}><div><p className={styles.kicker}>04 / Our team</p><h2 id="key-team-title">Operations, revenue<br /><em>and digital strategy.</em></h2></div><p>Jaya coordinates the work of our teams. Anand guides revenue planning and digital outreach.</p></div>
+        <div className={styles.profileGrid}>{team.map((person) => <Profile key={person.id} person={person} />)}</div>
       </section>
 
       <section className={styles.working} aria-labelledby="how-we-work-title">
