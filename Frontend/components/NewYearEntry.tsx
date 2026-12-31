@@ -15,8 +15,7 @@ import {
   Gift,
   MonitorPlay,
   Play,
-  Clock3,
-  ChevronDown,
+  Sparkles,
   Volume2,
   VolumeX,
   X,
@@ -111,7 +110,7 @@ function NewYearEntry({ children }: { children: ReactNode }) {
         !matchMedia("(prefers-reduced-motion: reduce)").matches &&
         !(navigator as Navigator & { connection?: { saveData: boolean } }).connection?.saveData
       )
-        moduleScript("first-light-stage.mjs?v=2", "world");
+        moduleScript("first-light-stage.mjs?v=3", "world");
     }
     return () => {
       delete html.dataset.firstLight;
@@ -153,10 +152,9 @@ export function YearMark() {
       aria-haspopup="dialog"
       onClick={() => signal("options")}
     >
-      <Clock3 size={16} aria-hidden="true" />
+      <Sparkles size={15} aria-hidden="true" />
       <span>2027</span>
       {pre(phase) && <Clock />}
-      <ChevronDown size={14} aria-hidden="true" />
     </button>
   );
 }
@@ -181,35 +179,39 @@ export function FirstLightHero() {
   const phase = useEdition();
   return (
     <section className="fl-hero" aria-labelledby="home-title" data-nav-theme="dark">
-      <div className="fl-scene" aria-hidden="true">
-        <div className="fl-world" data-world="desk" />
-      </div>
+      <div className="fl-world" data-world="city" aria-hidden="true" />
+      <div className="fl-tint" aria-hidden="true" />
       <div className="fl-main">
-        <p className="fl-overline">From the team at KRAVIA</p>
-        <h1 id="home-title">
-          Happy{" "}<br />New Year.
-        </h1>
-        <p className="fl-promise">
-          To everyone who gave us their time, honest feedback or a first chance in 2026, thank you.
+        <p className="fl-overline">
+          <span /> First Light <i /> 2027 <span />
         </p>
+        <h1 id="home-title">
+          The future
+          <br />
+          <em>begins here.</em>
+        </h1>
+        <p className="fl-promise">A new year of intelligence, innovation and possibilities.</p>
+        <p className="fl-sub">Building technology for what comes next.</p>
         <div className="fl-actions">
-          <button type="button" onClick={() => signal("play")}>
-            <Play size={15} fill="currentColor" aria-hidden="true" /> Experience 2027
-          </button>
           <a href="#products">
-            Explore KRAVIA <ArrowUpRight size={17} aria-hidden="true" />
+            Explore KRAVIA <ArrowUpRight size={17} />
           </a>
+          <button onClick={() => signal("play")}>
+            <Play size={14} fill="currentColor" /> Experience 2027
+          </button>
         </div>
       </div>
       <div className="fl-rail">
         <a href="#first-light-story">
-          <ArrowDown size={16} aria-hidden="true" /> Our journey
+          <ArrowDown size={15} /> Our journey
         </a>
         {pre(phase) ? (
-          <div className="fl-until">Midnight IST <Clock /></div>
+          <div>
+            Midnight IST <Clock />
+          </div>
         ) : (
-          <button type="button" onClick={() => signal("card")}>
-            <Gift size={16} aria-hidden="true" /> Send a wish
+          <button onClick={() => signal("card")}>
+            <Gift size={16} /> Make a wish
           </button>
         )}
         <SoundButton />
@@ -330,10 +332,11 @@ export function NewYearClosing() {
   if (!enabled(mode) || mode === "quiet") return null;
   return (
     <section className="fl-closing" data-nav-theme="dark" aria-label="New Year wishes">
-      <p className="fl-overline">A postcard from KRAVIA</p>
-      <h2>Who made your year?</h2>
+      <p className="fl-overline">From all of us at KRAVIA PRIVATE LIMITED</p>
+      <h2>Happy New Year.</h2>
       <p>
-        Put their name on a New Year postcard and send it their way.
+        May 2027 bring extraordinary possibilities, meaningful progress and a future worth building
+        together.
       </p>
       <button onClick={() => signal("card")}>
         <Gift size={16} /> Create a New Year card
@@ -443,7 +446,7 @@ function Experience({ mode, home }: { mode: Edition; home: boolean }) {
     let pending = false,
       timeout: number;
     function load() {
-      if (!customElements.get(tag)) moduleScript("main.mjs?v=5", "show");
+      if (!customElements.get(tag)) moduleScript("main.mjs?v=4", "show");
     }
     function play(event: Event) {
       if (pending) return;

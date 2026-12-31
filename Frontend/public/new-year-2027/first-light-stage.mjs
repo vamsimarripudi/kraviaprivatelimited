@@ -1,46 +1,54 @@
-// A single photographic hero is the only surface that needs a moving layer.
-import { mountWorld } from "./first-light-world.mjs?v=2";
-
+// Public sections can stream in after the persistent navigation has mounted.
+import { mountWorld } from "./first-light-world.mjs?v=3";
 const root = document.documentElement;
-const selector = '.fl-world[data-world="desk"]';
+const mounted = new Map();
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 let film = !!document.querySelector("midnight-show-2027")?.shadowRoot?.querySelector("dialog[open]");
-let battery;
-let mounted;
-let stop;
 let scheduled = 0;
-
 function sync() {
   scheduled = 0;
   const phase = root.dataset.firstLight;
   const enabled =
     phase &&
-    !["off", "standard", "quiet", "gold"].includes(phase) &&
+    phase !== "quiet" &&
+    phase !== "gold" &&
     !film &&
     !document.querySelector("dialog[open]") &&
     !reduced.matches &&
-    !root.hasAttribute("data-tv") &&
-    !navigator.connection?.saveData &&
-    !(battery && !battery.charging && battery.level <= 0.2);
-  const host = enabled ? document.querySelector(selector) : null;
-  if (host === mounted) return;
-  stop?.();
-  mounted = host;
-  stop = host ? mountWorld(host) : undefined;
+    !root.hasAttribute("data-tv");
+  const hosts = enabled ? [...document.querySelectorAll("[data-world]")] : [];
+  const current = new Map();
+  for (const host of hosts) {
+    const kind =
+      host.dataset.world === "section"
+        ? root.dataset.editionPage === "products"
+          ? "product"
+          : "network"
+        : host.dataset.world;
+    current.set(host, kind);
+  }
+  for (const [host, item] of mounted) {
+    if (current.get(host) !== item.kind) {
+      item.stop();
+      mounted.delete(host);
+    }
+  }
+  for (const [host, kind] of current) {
+    if (!mounted.has(host)) mounted.set(host, { kind, stop: mountWorld(host, kind) });
+  }
 }
-
 function schedule() {
   if (!scheduled) scheduled = requestAnimationFrame(sync);
 }
-
-const relevant = selector + ",dialog";
 const observer = new MutationObserver((records) => {
   if (
     records.some(
-      (record) =>
-        record.type === "attributes" ||
-        [...record.addedNodes, ...record.removedNodes].some(
-          (n) => n.nodeType === 1 && (n.matches(relevant) || n.querySelector(relevant)),
+      (r) =>
+        r.type === "attributes" ||
+        [...r.addedNodes, ...r.removedNodes].some(
+          (n) =>
+            n.nodeType === 1 &&
+            (n.matches("[data-world],dialog") || n.querySelector("[data-world],dialog")),
         ),
     )
   )
@@ -48,7 +56,7 @@ const observer = new MutationObserver((records) => {
 });
 observer.observe(root, {
   attributes: true,
-  attributeFilter: ["data-first-light", "data-tv", "data-world", "open"],
+  attributeFilter: ["data-first-light", "data-edition-page", "open"],
   subtree: true,
   childList: true,
 });
@@ -61,18 +69,4 @@ window.addEventListener("kravia:enter", () => {
   schedule();
 });
 reduced.addEventListener?.("change", schedule);
-navigator.connection?.addEventListener?.("change", schedule);
-if (navigator.getBattery) {
-  navigator
-    .getBattery()
-    .then((status) => {
-      battery = status;
-      battery.addEventListener("chargingchange", schedule);
-      battery.addEventListener("levelchange", schedule);
-      schedule();
-    })
-    .catch(() => {
-      /* Battery status is optional on restricted browsing surfaces. */
-    });
-}
 schedule();

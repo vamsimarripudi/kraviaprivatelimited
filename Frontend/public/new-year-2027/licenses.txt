@@ -236,3 +236,9 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+Lunar surface maps (lunar-albedo.jpg and lunar-height.jpg)
+NASA's Scientific Visualization Studio, CGI Moon Kit, Ernie Wright.
+Lunar Reconnaissance Orbiter, LROC WAC color mosaic and LOLA elevation data.
+https://science.nasa.gov/svs/cgi-moon-kit/
+Sources: lroc_color_poles_1k.jpg and ldem_3_8bit.jpg, resampled to 1000 x 500.

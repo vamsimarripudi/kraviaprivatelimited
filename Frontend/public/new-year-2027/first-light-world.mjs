@@ -1,286 +1,484 @@
-// Coordinates are in the desk photograph. Draw only the upper-right region,
-// keeping the foreground numbers, type and desk completely untouched.
-const WIDTH = 1672,
-  HEIGHT = 941,
-  LEFT = 770,
-  BOTTOM = 520;
-const TAU = Math.PI * 2;
-const clamp = (n) => Math.max(0, Math.min(1, n));
-const fade = (n) => {
-  const p = clamp(n);
-  return p * p * (3 - 2 * p);
-};
+// First Light • Three.js r180. All dimensions are relative to the containing section.
+import { T, vec, seeded, plane, dispose } from './motion.mjs';
+import { moon } from './moon.mjs';
+import { keepsake } from './keepsakes.mjs';
 
-// Soft discs match the focus of the harbour lights through the glass.
-function brush(rgb, hot = false) {
-  const tile = document.createElement("canvas");
-  tile.width = tile.height = 64;
-  const c = tile.getContext("2d");
-  const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
-  const stops = hot
-    ? [
-        [0, 1],
-        [0.23, 0.92],
-        [0.47, 0.49],
-        [0.69, 0.14],
-        [1, 0],
-      ]
-    : [
-        [0, 1],
-        [0.38, 0.55],
-        [0.66, 0.19],
-        [1, 0],
-      ];
-  for (const [offset, a] of stops) g.addColorStop(offset, "rgba(" + rgb + "," + a + ")");
-  c.fillStyle = g;
-  c.fillRect(0, 0, 64, 64);
-  return tile;
-}
-
-function scene(ctx, low) {
-  const ivory = brush("255,243,202", true);
-  const honey = brush("255,181,87", true);
-  const amber = brush("247,157,70");
-  const glow = brush("255,226,170");
-  const rng = Math.random;
-  function light(sprite, x, y, w, h, strength) {
-    if (strength < 0.002) return;
-    ctx.globalAlpha = Math.min(1, strength);
-    ctx.drawImage(sprite, x - w * 0.5, y - h * 0.5, w, h);
+const TAU = 2 * Math.PI;
+const cone = 2 * Math.tan((21 * Math.PI) / 180);
+const noop = () => {};
+const slots = new Set();
+const noise = `
+  float hash(vec2 p) {
+    vec3 v = fract(p.xyx*vec3(.1031,.103,.0973));
+    v += dot(v,v.yzx + 33.33);
+    return fract((v.x+v.y)*v.z);
   }
-  const dust = Array.from({ length: low ? 11 : 20 }, () => ({
-    x: 1300 + rng() * 330,
-    seed: rng(),
-    size: 1.6 + rng() * 3.4,
-    rate: 0.022 + rng() * 0.033,
-  }));
-  function interior(t, pulse) {
-    // Constrain the delayed warm sheen to the curved upper edge of the clock.
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(1160, 374);
-    ctx.lineTo(1493, 372);
-    ctx.bezierCurveTo(1540, 372, 1568, 395, 1568, 450);
-    ctx.lineTo(1567, 478);
-    ctx.lineTo(1537, 479);
-    ctx.bezierCurveTo(1535, 425, 1503, 429, 1474, 426);
-    ctx.lineTo(1160, 423);
-    ctx.closePath();
-    ctx.clip();
-    light(amber, 1422, 397, 404, 76, 0.23 * pulse);
-    light(ivory, 1430 + 26 * pulse, 395, 240, 10, 0.38 * pulse);
-    light(glow, 1532, 418, 50, 72, 0.27 * pulse);
-    ctx.restore();
-    for (const m of dust) {
-      const f = (m.seed + t * m.rate) % 1;
-      const x = m.x + Math.sin(t * 0.45 + 9 * m.seed) * 11;
-      const y = 405 - 259 * f;
-      const exposure = fade(f * 4) * fade((1 - f) * 3) * fade((x - 1280) / 190);
-      light(glow, x, y, m.size, m.size, exposure * (0.12 + 0.12 * Math.sin(t * 0.63 + m.seed * 34) ** 2));
-    }
+  float haze(vec2 q) {
+    vec2 i=floor(q), f=fract(q); f=f*f*(3.-2.*f);
+    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
   }
+`;
 
-  function water(t, x, energy) {
-    // The portion of water visible between the wharf and the clock is very shallow.
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(788, 319, 828, 52);
-    ctx.clip();
-    light(amber, x, 339, 163, 82, 0.095 * energy);
-    for (let i = 0; i < 14; i++) {
-      const phase = t * (2 + i * 0.19) + i * 43.75;
-      const horizontal = x + 7 * Math.sin(phase * 0.74) + Math.sin(i * 81.64) * i * 0.9;
-      const y = 323 + i * 3.44 + Math.sin(phase * 0.49) * 1.5;
-      light(
-        glow,
-        horizontal,
-        y,
-        18 + 2.6 * i,
-        4.2 + Math.sin(phase * 0.8),
-        energy * (0.074 + 0.053 * Math.sin(phase)),
-      );
-    }
-    ctx.restore();
+// Render a strip of geometry only when the viewing angle changes. The ocean and
+// its ripples can then be animated without a second draw of every building.
+function waterfront(renderer, low) {
+  const district = new T.Scene();
+  const lens = new T.PerspectiveCamera(42, 1, 0.05, 50);
+  const target = new T.WebGLRenderTarget(1, 1, { samples: low ? 0 : 2 });
+  const random = seeded(2701);
+  const buildings = [];
+  function tower(x, z, w, base, height, angle, depth, tone) {
+    const matrix = new T.Matrix4().makeRotationY(angle);
+    matrix.scale(vec(w, height, depth)).setPosition(x, base + height / 2, z);
+    buildings.push({ matrix, info: [random() * 97, w, height, tone] });
   }
-
-  // Direction samples on a sphere, projected with a short telephoto lens.
-  // Linear air resistance slows the sparks as their weight pulls the trails down.
-  function shell(index) {
-    const [x, y, radius] = [
-      [1147, 159, 95],
-      [957, 181, 64],
-      [1282, 168, 82],
-      [1055, 151, 85],
-    ][index % 4];
-    const count = Math.round(((low ? 54 : 77) * radius) / 95);
-    const spin = rng() * TAU;
-    const rays = Array.from({ length: count }, (_, i) => {
-      const azimuth = spin + i * 2.399963 + 0.12 * rng();
-      const z = (2 * (i + 0.5)) / count - 1;
-      const speed = radius * Math.sqrt(1 - z * z) * (0.79 + 0.33 * rng());
-      return {
-        z,
-        vx: Math.cos(azimuth) * speed,
-        vy: Math.sin(azimuth) * speed,
-        life: 1.03 + rng() * 0.98,
-        heat: 0.57 + 0.42 * rng(),
-        size: 9 + rng() * 5.3,
-      };
-    });
-    return { x: x + rng() * 22 - 11, y, radius, rays };
-  }
-
-  let index = 0;
-  let round = shell(index);
-  let launch = 0.86;
-  return (t) => {
-    if (t - launch > 2.42) {
-      round = shell(++index);
-      launch = t + 4.5 + 2.7 * rng();
-    }
-    const age = t - launch;
-    const { x, y, radius, rays } = round;
-    ctx.clearRect(LEFT, 0, WIDTH - LEFT, BOTTOM);
-    ctx.globalCompositeOperation = "lighter";
-    const energy = age < 0 ? 0 : fade(age / 0.11) * Math.exp(-age * 1.42);
-    if (energy > 0.01) water(t, x, energy);
-    if (age > -0.77) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(788, 0);
-      ctx.lineTo(1444, 0);
-      ctx.lineTo(1390, 98);
-      ctx.lineTo(1627, 156);
-      ctx.lineTo(1627, 276);
-      ctx.lineTo(788, 276);
-      ctx.closePath();
-      ctx.clip();
-      if (age < 0) {
-        const f = (age + 0.77) / 0.77;
-        // A faint rising ember, seen only once it clears the silhouettes.
-        for (let i = 0; i < 6; i++) {
-          const u = f - i * 0.023;
-          light(
-            honey,
-            x - (1 - u) * 8,
-            y + (282 - y) * (1 - u) * (1.19 - 0.19 * u),
-            11,
-            12,
-            (0.34 - i * 0.05) * fade(3 * f),
-          );
-        }
-      } else {
-        light(amber, x, y, 395, 322, 0.16 * energy);
-        light(glow, x, y, 87 + age * 100, 74 + age * 100, 0.26 * Math.exp(-age * 6));
-        const samples = low ? 6 : 10;
-        for (const p of rays) {
-          if (age > p.life + 0.48) continue;
-          for (let i = 0; i < samples; i++) {
-            const lag = i / samples;
-            const dt = age - lag * Math.min(age * 0.75, 0.48);
-            const burn = fade((p.life - dt) / 0.66) * fade(dt / 0.14);
-            if (burn < 0.01) continue;
-            const distance = 1.21 * (1 - Math.exp(-1.58 * dt));
-            const lens = 1 / (1 - 0.124 * distance * p.z);
-            const px = x + (p.vx * distance + dt * 6) * lens;
-            const py = y + (p.vy * distance + radius * 0.133 * dt * dt) * lens;
-            const size = p.size * lens * (1 + 0.14 * lag);
-            const power = fade((276 - py) / 25) * burn * p.heat * (0.28 + 0.72 * fade(distance / 0.88));
-            if (i === 0) light(amber, px, py, size * 2.5, size * 2.5, 0.066 * power);
-            light(
-              i === 0 ? ivory : honey,
-              px,
-              py,
-              size,
-              size,
-              power * (i === 0 ? 0.52 : (1.9 * (1 - lag)) / samples),
-            );
-          }
-        }
+  for (let row = 0; row < 3; row++) {
+    const count = [155, 108, 81][row];
+    for (let i = 0; i < count; i++) {
+      const u = (i + random() * 0.38) / count - 0.5;
+      const z = 31 - row * 7.1 + random() * 1.2;
+      const x = u * z * cone * 1.11;
+      const w = (z * cone * (1 + random() * 1.17)) / count;
+      const a = (random() - 0.5) * 1.47;
+      const crown = Math.exp(-560 * (Math.abs(u) - (u > 0 ? 0.334 : 0.387)) ** 2);
+      const h =
+        z *
+        cone *
+        (0.012 + (0.028 + crown * 0.09 + Math.abs(u) * 0.1) * (0.13 + random() ** 2.4) * [1, 1.23, 0.56][row]);
+      const tone = [0.45, 0.2, 0.03][row];
+      tower(x, -z, w, 0, h, a, w * 0.84, tone);
+      if (h > 1.09 && random() > 0.28) {
+        tower(x, -z, w * 0.72, h, w * 0.39, a, w * 0.57, tone);
+        if (random() > 0.31) tower(x, -z, w * 0.044, h + w * 0.39, w * 1.25, a, w * 0.044, 0.92);
       }
-      ctx.restore();
     }
-    interior(t, energy);
-    ctx.globalAlpha = 1;
-    return age > -0.87;
+  }
+  const geometry = new T.BoxGeometry(1, 1, 1);
+  const info = new T.InstancedBufferAttribute(new Float32Array(buildings.flatMap((b) => b.info)), 4);
+  geometry.setAttribute('detail', info);
+  const city = new T.InstancedMesh(
+    geometry,
+    new T.ShaderMaterial({
+      vertexShader: `
+      attribute vec4 detail;
+      varying vec4 spec;
+      varying vec2 face;
+      varying float side;
+      void main(){
+        spec=detail;
+        face=uv;
+        side=abs(normal.x);
+        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+      }`,
+      fragmentShader:
+        noise +
+        `
+      varying vec4 spec;
+      varying vec2 face;
+      varying float side;
+      void main(){
+        vec2 count=max(vec2(1.),floor(spec.yz*vec2(17.,15.)));
+        vec2 tile=face*count;
+        vec2 local=fract(tile);
+        vec2 pane=smoothstep(vec2(.1),vec2(.28),local)*smoothstep(vec2(.05),vec2(.21),1.-local);
+        float seed=hash(floor(tile)+spec.x+side);
+        float warm=step(.38,hash(vec2(spec.x,1.)));
+        float rim=step(.978,face.y)+step(.978,face.x)*.42;
+        vec3 light=mix(vec3(.39,.78,1.),vec3(1.,.77,.42),warm);
+        vec3 facade=vec3(.022,.063,.137)+vec3(.22,.31,.48)*spec.w;
+        facade+=vec3(.045,.062,.08)*face.y;
+        facade+=vec3(.042,.037,.025)*step(.91,local.x);
+        facade+=light*pane.x*pane.y*step(.46,seed)*(.18+.88*seed);
+        facade+=light*rim*step(.4,fract(spec.x))*.61;
+        facade*=1.-side*.35;
+        if(spec.w>.9)facade=mix(vec3(.22,.29,.43),vec3(1.,.64,.34),step(.93,face.y));
+        gl_FragColor=vec4(facade,1.);
+      }`,
+    }),
+    buildings.length,
+  );
+  buildings.forEach(({ matrix }, i) => city.setMatrixAt(i, matrix));
+  district.add(city);
+  let angle = -100;
+  let shape = 0;
+  return {
+    target,
+    update(width, height, x) {
+      const aspect = width / height;
+      const next = Math.round(x * 26) / 26;
+      const tw = Math.max(2, Math.min(low ? 1080 : 2160, Math.round(width * 1.32)));
+      const th = Math.max(64, Math.min(1024, Math.round((tw / aspect) * 0.3)));
+      if (shape === aspect && next === angle && tw === target.width) return;
+      shape = aspect;
+      angle = next;
+      target.setSize(tw, th);
+      // Compress the horizontal extent slightly for ultrawide displays.
+      district.scale.x = Math.min(2.2, Math.max(0.82, aspect));
+      lens.position.x = next * 0.26;
+      const ratio = Math.min(1.33, Math.max(0.85, aspect)) / 1.33;
+      lens.setViewOffset(district.scale.x, 1, 0, 0.5 - 0.3 / ratio, district.scale.x, 0.3 / ratio);
+      renderer.setRenderTarget(target);
+      try {
+        renderer.render(district, lens);
+      } finally {
+        renderer.setRenderTarget(null);
+      }
+    },
+    release() {
+      dispose(district);
+      target.dispose();
+    },
   };
 }
 
-export function mountWorld(host) {
-  const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d", { alpha: true });
-  if (!ctx || !window.IntersectionObserver) return () => {};
+function ocean(scene, renderer, low, clock) {
+  const strip = waterfront(renderer, low);
+  const uniforms = {
+    harbour: { value: strip.target.texture },
+    time: clock,
+    ratio: { value: 1 },
+    sun: { value: 0 },
+    line: { value: 0.18 },
+  };
+  const backdrop = plane(
+    scene,
+    new T.ShaderMaterial({
+      uniforms,
+      depthWrite: false,
+      depthTest: false,
+      vertexShader: `varying vec2 st;
+      void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+      fragmentShader:
+        noise +
+        `
+      uniform sampler2D harbour;
+      uniform float time,ratio,sun,line;
+      varying vec2 st;
+      float glow(float x,float scale){return exp(-abs(x)*scale);}
+      vec3 light(vec2 p) {
+        float side=abs(p.x-.5)*2.;
+        float t=max(.0,p.y);
+        vec3 sky=mix(vec3(.013,.038,.088),vec3(.038,.107,.207),glow(t,3.4));
+        sky+=vec3(.014,.072,.134)*glow(t-.175,7.)*(.22+side);
+        float beams=sin(8.*p.x+2.4*t+time*.055)+.35*sin(17.*p.x-3.*t-time*.028);
+        sky+=vec3(.016,.034,.052)*beams*glow(t-.27,5.);
+        float source=length(vec2((p.x-.262)*.74*ratio,t));
+        float flare=glow(source,9.)+.46*glow(source,19.);
+        float bank=glow(t,15.);
+        float hazeLine=haze(vec2(p.x*8.+time*.009,t*45.))*.3+.77;
+        sky+=vec3(.18,.28,.48)*glow(t,8.)*hazeLine;
+        sky+=vec3(.58,.32,.13)*bank*(.44+.5*sun)*hazeLine;
+        sky+=vec3(.88,.56,.23)*flare*(.7+sun*.3);
+        sky+=vec3(.11,.15,.2)*sun*glow(t,.8);
+        if(t<.30) {
+          vec4 city=texture2D(harbour,vec2(p.x,t/.30));
+          sky=sky*(1.-city.a)+city.rgb;
+        }
+        float embankment=glow(t,93.)*(.25+.75*haze(vec2(98.*p.x,3.)));
+        float lights=hash(vec2(floor(p.x*430.),1.));
+        sky+=vec3(1.,.61,.18)*embankment*(.59+lights*1.3);
+        sky+=vec3(1.,.87,.67)*glow(t,440.)*(.43+lights);
+        sky+=vec3(.84,.57,.31)*glow(source,33.);
+        return sky;
+      }
+      void main(){
+        vec2 p=vec2(st.x,st.y-line);
+        vec3 rgb;
+        if(p.y<0.){
+          float d=-p.y/line;
+          vec2 q=vec2(st.x*ratio*53.,sqrt(d)*135.);
+          float a=haze(q+vec2(time*.38,-time*1.46));
+          float b=haze(q*vec2(2.2,3.4)+vec2(-time*.57,time+3.*a));
+          float wave=(a-.5)*.79+(b-.5)*.71;
+          vec2 uv=vec2(p.x+wave*.017*d,-p.y+wave*(.012+d*.125));
+          rgb=light(uv)*(.65+.36*b)*(1.-.79*smoothstep(0.,1.,d));
+          rgb+=vec3(.016,.044,.097)+vec3(.14,.26,.39)*smoothstep(.25,.75,wave);
+          rgb+=vec3(1.,.65,.29)*glow((p.x-.262)*ratio,22.)*smoothstep(.18,.48,wave);
+          rgb*=1.-.59*smoothstep(.22,1.,d);
+        }else{
+          rgb=light(p);
+          // One quiet meteor every thirteen seconds, crossing the left margin.
+          float beat=mod(time+1.8,13.);
+          if(beat<2.5) {
+            vec2 delta=(st-vec2(.265-.115*beat,.837-.083*beat))*vec2(ratio,1.);
+            vec2 tangent=normalize(vec2(.115*ratio,.083));
+            float along=dot(delta,tangent);
+            float across=dot(delta,vec2(tangent.y,-tangent.x));
+            float head=glow(length(delta),270.);
+            float tail=glow(across,1200.)*glow(along,29.)*step(0.,along);
+            rgb+=vec3(.87,.78,.64)*smoothstep(.0,.5,beat)*(1.-smoothstep(1.65,2.45,beat))*(.93*head+.54*tail);
+          }
+        }
+        float centre=1.-smoothstep(.04,.37,abs(p.x-.5));
+        rgb*=1.-.62*centre*(1.-smoothstep(.02,.37,abs(p.y-.18)));
+        rgb*=1.-.31*smoothstep(.29,.70,length(st-.5));
+        rgb+=(hash(gl_FragCoord.xy)-.5)*.006;
+        gl_FragColor=vec4(rgb,1.);
+      }`,
+    }),
+    0,
+    0,
+    0,
+    2,
+    2,
+  );
+  backdrop.frustumCulled = false;
+  backdrop.renderOrder = -10;
+  return {
+    update(w, h, x, day) {
+      uniforms.ratio.value = w / h;
+      uniforms.sun.value = day;
+      uniforms.line.value = w / h < 0.94 ? 0.135 : 0.18;
+      strip.update(w, h, x);
+    },
+    release: strip.release,
+  };
+}
+
+function stardust(scene, clock, low) {
+  const random = seeded(2027);
+  const points = new T.BufferGeometry();
+  const positions = [];
+  for (let i = 0; i < (low ? 310 : 725); i++) positions.push(random(), random(), random());
+  points.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  const uniforms = { time: clock, mouse: { value: new T.Vector2() }, density: { value: 1 } };
+  const field = new T.Points(
+    points,
+    new T.ShaderMaterial({
+      uniforms,
+      depthWrite: false,
+      transparent: true,
+      blending: T.AdditiveBlending,
+      vertexShader: `
+      uniform float time,density;
+      uniform vec2 mouse;
+      varying vec3 tint;
+      varying float intensity;
+      void main(){
+        float depth=pow(position.z,5.);
+        vec2 loc=position.xy;
+        loc+=mouse*depth*.011;
+        loc.x+=.006*sin(time*.15+position.y*30.)*depth;
+        loc.y=.205+.81*fract(loc.y+time*.014*depth);
+        gl_Position=vec4(loc*2.-1.,.99,1.);
+        gl_PointSize=(1.7+depth*4.9)*density;
+        tint=mix(vec3(.57,.84,1.),vec3(1.,.76,.42),step(.46,position.z));
+        intensity=(.31+.19*cos(time*.89+position.x*230.))*(.25+.75*smoothstep(.12,.37,abs(loc.x-.5)));
+      }`,
+      fragmentShader: `
+      varying vec3 tint;
+      varying float intensity;
+      void main(){
+        vec2 d=gl_PointCoord-.5;
+        float d2=dot(d,d);
+        gl_FragColor=vec4(tint,(exp(-d2*13.)*.61+exp(-d2*59.))*intensity);
+      }`,
+    }),
+  );
+  field.frustumCulled = false;
+  scene.add(field);
+  return (x, y, scale) => {
+    uniforms.mouse.value.set(x, -y);
+    uniforms.density.value = scale;
+  };
+}
+
+function createWorld(host, kind, low) {
+  const city = kind === 'city';
+  const canvas = document.createElement('canvas');
+  canvas.setAttribute('aria-hidden', 'true');
+  canvas.style.cssText = 'display:block;width:100%;height:100%;pointer-events:none';
+  const options = { alpha: true, antialias: !low && !city, powerPreference: 'low-power' };
+  const gl = canvas.getContext('webgl2', options);
+  if (!gl) return null;
+  const renderer = new T.WebGLRenderer({ canvas, context: gl, ...options });
+  const scene = new T.Scene();
+  const camera = new T.PerspectiveCamera(42, 1, 0.02, 90);
+  camera.position.z = 8;
+  const clock = { value: 0 };
+  let bank, sparkle, update;
+  const release = () => {
+    canvas.remove();
+    bank?.release();
+    dispose(scene);
+    renderer.dispose();
+    renderer.forceContextLoss();
+  };
+  try {
+    if (city) {
+      bank = ocean(scene, renderer, low, clock);
+      sparkle = stardust(scene, clock, low);
+      update = moon(scene);
+    } else update = keepsake(scene, kind === 'product', host.dataset.world !== 'section');
+    host.append(canvas);
+  } catch (error) {
+    release();
+    throw error;
+  }
+  let width = 0,
+    height = 0;
+  return {
+    canvas,
+    release,
+    render(w, h, t, x, y, quality) {
+      const budget = city ? (low ? 460000 : 1350000) : low ? 265000 : 650000;
+      const dpr = Math.min(devicePixelRatio || 1, 1.6, Math.sqrt(budget / (w * h))) * quality;
+      const targetW = Math.max(1, Math.round(w * dpr));
+      const targetH = Math.max(1, Math.round(h * dpr));
+      if (width !== targetW || height !== targetH) {
+        width = targetW;
+        height = targetH;
+        renderer.setSize(width, height, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+      }
+      clock.value = t;
+      if (city) {
+        // Keep the text on navy throughout the day. Only the horizon brightens.
+        const hour = (Date.now() / 3600000 + 5.5) % 24;
+        const daylight = Math.max(0, -Math.cos((hour * TAU) / 24));
+        bank.update(width, height, x, daylight);
+        sparkle(x, y, dpr);
+      }
+      update(w, h, t, x, y);
+      renderer.render(scene, camera);
+    },
+  };
+}
+
+// A section owns a context only while visible. The cap leaves headroom for
+// the full-screen show, video decoding and other canvases on the same page.
+export function mountWorld(host, kind = 'city') {
+  if (
+    !host ||
+    !['city', 'network', 'product'].includes(kind) ||
+    !window.WebGL2RenderingContext ||
+    document.documentElement.hasAttribute('data-tv') ||
+    navigator.connection?.saveData ||
+    !window.IntersectionObserver
+  )
+    return noop;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const low =
-    navigator.deviceMemory <= 4 ||
-    navigator.hardwareConcurrency <= 4 ||
-    matchMedia("(pointer:coarse)").matches;
-  const paint = scene(ctx, low);
-  canvas.setAttribute("aria-hidden", "true");
-  canvas.style.cssText =
-    "position:absolute;pointer-events:none;display:block;top:0;right:0;width:" +
-    ((WIDTH - LEFT) * 100) / WIDTH +
-    "%;height:" +
-    (BOTTOM * 100) / HEIGHT +
-    "%;mix-blend-mode:screen";
-  host.append(canvas);
-  let frame = 0,
-    timer = 0,
-    previous = 0,
-    time = 0;
-  let visible = false,
+    navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4 || matchMedia('(pointer:coarse)').matches;
+  let w = host.clientWidth,
+    h = host.clientHeight;
+  let world = null,
+    visible = false,
     disposed = false,
-    ready = false;
+    failed = false;
+  let x = 0,
+    y = 0,
+    px = 0,
+    py = 0,
+    elapsed = 0,
+    quality = 1,
+    previous = 0,
+    frame = 0,
+    slow = 0, stalls = 0;
+  function pointer(e) {
+    if (!world || !visible || reduce.matches) return;
+    const box = host.getBoundingClientRect();
+    px = Math.max(-1, Math.min(1, ((e.clientX - box.left) * 2) / w - 1));
+    py = Math.max(-1, Math.min(1, ((e.clientY - box.top) * 2) / h - 1));
+  }
   function draw(now) {
     frame = 0;
-    if (disposed || !visible || document.hidden || !ready) return;
-    time += previous ? Math.min(0.13, (now - previous) / 1000) : 0;
-    previous = now;
-    const aerials = paint(time);
-    // Use a low cadence between shells when only a few dust motes move.
-    timer = setTimeout(
-      () => {
-        timer = 0;
-        frame = requestAnimationFrame(draw);
-      },
-      aerials ? (low ? 28 : 20) : 90,
-    );
+    if (!world || !visible || document.hidden || disposed || !w || !h) return;
+    const delta = previous ? now - previous : 0;
+    if (delta === 0 || delta >= (low ? 32 : 15)) {
+      previous = now;
+      elapsed += Math.min(delta, 70) / 1000;
+      // Software renderers can starve navigation. Yield the background to
+      // the same pre-rendered scene after repeated frames over 220 ms.
+      stalls = delta > 220 ? stalls + 1 : Math.max(0,stalls - 1);
+      if(stalls >= 4){ disable(); return; }
+      if (delta > 65 && quality > 0.61) {
+        if (++slow >= 5) {
+          quality *= 0.79;
+          slow = 0;
+        }
+      } else slow = Math.max(0, slow - 1);
+      x += (px - x) * 0.091;
+      y += (py - y) * 0.091;
+      try {
+        world.render(w, h, elapsed, x, y, quality);
+      } catch {
+        disable();
+        return;
+      }
+    }
+    frame = requestAnimationFrame(draw);
+  }
+  function stop() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    previous = 0;
+    if (!world) return;
+    world.canvas.removeEventListener('webglcontextlost', disable);
+    world.release();
+    world = null;
+    slots.delete(host);
+    window.dispatchEvent(new Event('kravia:world-slot'));
+  }
+  function disable() {
+    failed = true;
+    stop();
   }
   function sync() {
-    if (disposed || !visible || document.hidden || !ready) {
-      clearTimeout(timer);
-      cancelAnimationFrame(frame);
-      frame = timer = previous = 0;
-    } else if (!frame && !timer) frame = requestAnimationFrame(draw);
-  }
-  function size() {
-    if (disposed) return;
-    const scale = Math.min(low ? 1 : 1.5, (host.clientWidth / WIDTH) * Math.min(devicePixelRatio || 1, 2));
-    ready = scale > 0;
-    if (ready) {
-      canvas.width = Math.ceil((WIDTH - LEFT) * scale);
-      canvas.height = Math.ceil(BOTTOM * scale);
-      const sx = canvas.width / (WIDTH - LEFT);
-      ctx.setTransform(sx, 0, 0, canvas.height / BOTTOM, -LEFT * sx, 0);
+    if (disposed || failed || !visible || !w || !h || reduce.matches) {
+      stop();
+      return;
     }
+    if (document.hidden) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      previous = 0;
+      return;
+    }
+    if (!world) {
+      if (slots.size >= (low ? 2 : 3)) return;
+      try {
+        world = createWorld(host, kind, low);
+      } catch {
+        failed = true;
+        return;
+      }
+      if (!world) {
+        failed = true;
+        return;
+      }
+      slots.add(host);
+      world.canvas.addEventListener('webglcontextlost', disable);
+    }
+    if (!frame) frame = requestAnimationFrame(draw);
+  }
+  function resize() {
+    w = host.clientWidth;
+    h = host.clientHeight;
     sync();
   }
   const observer = new IntersectionObserver((entries) => {
     visible = entries[entries.length - 1].isIntersecting;
     sync();
   });
-  observer.observe(canvas);
-  const resize = window.ResizeObserver ? new ResizeObserver(size) : null;
-  resize?.observe(host);
-  if (!resize) window.addEventListener("resize", size);
-  document.addEventListener("visibilitychange", sync);
-  size();
+  observer.observe(host);
+  const sizes = window.ResizeObserver ? new ResizeObserver(resize) : null;
+  sizes?.observe(host);
+  if (!sizes) window.addEventListener('resize', resize);
+  window.addEventListener('pointermove', pointer, { passive: true });
+  window.addEventListener('kravia:world-slot', sync);
+  document.addEventListener('visibilitychange', sync);
+  reduce.addEventListener?.('change', sync);
   return () => {
     disposed = true;
-    sync();
     observer.disconnect();
-    resize?.disconnect();
-    if (!resize) window.removeEventListener("resize", size);
-    document.removeEventListener("visibilitychange", sync);
-    canvas.remove();
+    sizes?.disconnect();
+    if (!sizes) window.removeEventListener('resize', resize);
+    window.removeEventListener('pointermove', pointer);
+    window.removeEventListener('kravia:world-slot', sync);
+    document.removeEventListener('visibilitychange', sync);
+    reduce.removeEventListener?.('change', sync);
+    stop();
   };
 }

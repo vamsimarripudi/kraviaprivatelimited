@@ -87,6 +87,21 @@
 .productVisual { display: grid; place-items: center; position: relative; min-height: 320px; overflow: hidden; background: #e3e9e1; }
 .productVisual > img { width: min(65%, 300px); height: auto; object-fit: contain; position: relative; z-index: 1; }
 .productVisualLabel { position: absolute; bottom: 1.5rem; left: 0; right: 0; text-align: center; font-family: var(--font-mono, monospace); font-size: .6rem; letter-spacing: .15em; color: #4c6559; }
+/* The replacement props occupy the original artwork slots, including when
+   showing their still renders for reduced motion and non-WebGL displays. */
+html[data-first-light]:not([data-first-light="quiet"]) .systemVisual :is(.systemGrid, .systemCore),
+html[data-first-light]:not([data-first-light="quiet"]) .productVisual .productRings {
+  visibility: hidden;
+}
+html[data-first-light] .body .systemVisual strong { color: #fff7e7; }
+html[data-first-light]:not([data-first-light="quiet"]) .body .productVisual > img {
+  width: 34%;
+  padding: clamp(7px, 1vw, 15px);
+  justify-self: start;
+  margin-inline-start: 6%;
+  translate: 0 -10%;
+  border-radius: 10px;
+}
 .productRings { position: absolute; inset: 0; display: grid; place-items: center; }
 .productRings i { position: absolute; width: 65%; aspect-ratio: 1; border: 1px solid #9eafa34a; border-radius: 50%; transition: transform 1.2s cubic-bezier(.22, 1, .36, 1); }
 .productRings i:nth-child(2) { width: 85%; transition-delay: 80ms; }

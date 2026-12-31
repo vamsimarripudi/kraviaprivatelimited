@@ -46,6 +46,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <link rel="describedby" href="/llms.txt" />
     <link rel="stylesheet" href="/display-compat.css" />
     {/* A native deferred script can run even when the framework bootstrap cannot parse. */}
-    <script defer src="/display-compat.js?v=4" />
+    <script defer src="/display-compat.js?v=3" />
   </head><body className="kravia-fonts"><OrganizationJsonLd /><BrandSplash /><PublicEdition>{children}</PublicEdition><CookiePreferences /><OptionalAnalytics /></body></html>;
 }

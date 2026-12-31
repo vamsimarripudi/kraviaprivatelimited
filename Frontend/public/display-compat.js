@@ -182,7 +182,7 @@
             return;
           }
           var script = doc.createElement('script');
-          script.src = '/new-year-2027/simple.js?v=5';
+          script.src = '/new-year-2027/simple.js?v=4';
           script.setAttribute('data-simple-show', '');
           script.onload = function () {
             var current = doc.querySelector(slot);
@@ -207,7 +207,7 @@
           var script = doc.createElement('script');
           script.type = 'module';
           script.setAttribute('data-midnight2027', '');
-          script.src = '/new-year-2027/main.mjs?v=5';
+          script.src = '/new-year-2027/main.mjs?v=4';
           script.onerror = simple;
           doc.head.appendChild(script);
         }

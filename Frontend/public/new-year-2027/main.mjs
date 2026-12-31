@@ -1,8 +1,8 @@
 import { soundtrack } from './score.mjs?v=2';
 import icons from './icons.mjs';
-import './desk-optics.js?v=5';
+import { encore } from './encore.mjs?v=2';
 import { site } from './site.mjs';
-import { filmTime, crossing, leaveAt, loopAt, ramp, wishAt } from './overture.mjs?v=5';
+import { cameraTime, crossing, leaveAt, loopAt, overture, ramp, wishAt } from './overture.mjs?v=3';
 
 const tag = 'midnight-show-2027',
   midnight = Date.parse('2027-01-01T00:00:00+05:30');
@@ -32,9 +32,89 @@ function remember() {
     /* private browsing */
   }
 }
+const studio = site.id === 'portfolio',
+  school = site.id === 'school';
 const tool = (id, name, icon) =>
   '<button id="' + id + '" aria-label="' + name + '" title="' + name + '">' + icons[icon] + '</button>';
 const arrow = icons['arrow-up-right'];
+const title = school
+  ? 'Stay<br>curious.'
+  : studio
+    ? 'First<br>commit<span>.</span>'
+    : 'Happy <span class="new-year">New Year</span><span class="sr"> 2027</span>';
+// These frames come from the same camera timeline as the live WebGL scene.
+// Only browsers without WebGL 2 request this path. Keep a short look-ahead
+// window so a phone never has to decode the entire sequence at once.
+async function framePlayer(canvas) {
+  const context = canvas.getContext('2d', { alpha: false });
+  if (!context) throw Error('Canvas unavailable');
+  const images = new Map();
+  let tall = matchMedia('(max-aspect-ratio: 99/100)').matches;
+  let previous = -1;
+  function request(part) {
+    if (!images.has(part)) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = href(
+        part === 6 ? (tall ? 'portrait.webp' : 'landscape.webp') : (tall ? 'tall' : 'wide') + part + '.webp',
+      );
+      images.set(part, img);
+    }
+    return images.get(part);
+  }
+  const first = request(0);
+  request(1);
+  if (first.decode) await first.decode();
+  else if (!first.complete)
+    await new Promise((resolve, reject) => {
+      first.onload = resolve;
+      first.onerror = reject;
+    });
+  return {
+    fallback: true,
+    release() {
+      images.clear();
+    },
+    render({ w, h, t, exit }) {
+      const portrait = w < h * 0.99;
+      if (tall !== portrait) {
+        tall = portrait;
+        images.clear();
+        previous = -1;
+      }
+      const frame = exit > 0 ? 90 + Math.min(17, Math.floor(exit * 18)) : t >= 7.5 ? 108 : Math.floor(t * 12);
+      if (frame === previous) return;
+      const part = Math.floor(frame / 18);
+      const needed = part === 6 ? [6, 5] : part === 5 ? [5] : part === 4 ? [4, 5, 6] : [part, part + 1];
+      for (const key of images.keys()) if (!needed.includes(key)) images.delete(key);
+      for (const key of needed) request(key);
+      const img = images.get(part);
+      if (!img.complete) return;
+      if (!img.naturalWidth) throw Error('Frame missing');
+      const cols = part === 6 ? 1 : tall ? 3 : 6,
+        rows = part === 6 ? 1 : 18 / cols;
+      const width = img.naturalWidth / cols,
+        height = img.naturalHeight / rows;
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      const tile = frame % 18;
+      context.drawImage(
+        img,
+        (tile % cols) * width,
+        Math.floor(tile / cols) * height,
+        width,
+        height,
+        0,
+        0,
+        width,
+        height,
+      );
+      previous = frame;
+    },
+  };
+}
 class Show extends HTMLElement {
   connectedCallback() {
     const mode = this.dataset.mode,
@@ -64,44 +144,37 @@ class Show extends HTMLElement {
       }
     };
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const minimal = () => {
+      try {
+        return studio && localStorage.getItem('portfolio-motion') === 'minimal';
+      } catch (error) {
+        return false;
+      }
+    };
     const low = television || navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
     const prefersStill = () =>
-      reduce.matches || !!(navigator.connection && navigator.connection.saveData);
+      reduce.matches || minimal() || !!(navigator.connection && navigator.connection.saveData);
     root.innerHTML = `
- <link rel="stylesheet" href="${href('scene.css?v=5')}">
+ <link rel="stylesheet" href="${href('scene.css?v=3')}">
  <div id="dock" hidden><button id="start">${icons['rotate-clockwise']}<span>Replay 2027</span></button>${tool('dismiss', 'Hide celebration', 'x')}</div>
  <dialog aria-label="New Year 2027" class="${site.id}">
-  <div class="shot" aria-hidden="true">
-   <div class="plate"><img alt="" decoding="async"></div>
-   <canvas id="optics"></canvas>
-   <canvas id="counter" hidden></canvas>
-   <div class="shade"></div>
-  </div>
+  <canvas aria-hidden="true"></canvas>
+  <canvas id="overture" aria-hidden="true" hidden></canvas>
+  <div id="surprise" aria-hidden="true"></div>
   <div class="bar">
     <div class="brand"><img alt="" src="${site.mark}"><span>${site.name}</span></div>
     <button id="skip" autofocus>Skip ${arrow}</button>
   </div>
-  <div class="before" aria-hidden="true" hidden>
-   <p>31 December 2026</p>
-   <strong>23:59:52</strong>
-   <span>India Standard Time</span>
-  </div>
   <div class="hero" hidden>
-   <p>01 January 2027</p>
-   <h1>Happy <em>New Year</em><span class="sr"> 2027</span></h1>
-   <button id="action">${site.cta} ${arrow}</button>
+   ${school || studio ? '<p>' + (studio ? 'HAPPY NEW YEAR 2027' : 'Happy New Year 2027') + '</p>' : ''}
+   <h1>${title}</h1>
+   <button id="action">${site.cta} ${studio ? icons['corner-down-left'] : arrow}</button>
   </div>
   <div class="tools">${tool('pop', 'Celebrate', 'confetti')}${tool('again', 'Replay celebration', 'rotate-clockwise')}${tool('sound', 'Sound', 'volume-off')}${tool('pause', 'Pause animation', 'player-pause')}</div>
  </dialog>`;
     const $ = (s) => root.querySelector(s);
     const dialog = $('dialog'),
-      shot = $('.shot'),
-      plate = $('.plate'),
-      photograph = $('.plate img'),
-      before = $('.before'),
-      digits = $('.before strong'),
-      canvas = $('#optics'),
-      counter = $('#counter'),
+      canvas = $('canvas'),
       hero = $('.hero'),
       cta = $('#action'),
       dock = $('#dock'),
@@ -114,22 +187,40 @@ class Show extends HTMLElement {
     const style = $('link');
     let styleFailed = false;
     const brand = $('.brand');
-    const optics = window.KraviaDesk.make(plate, canvas, low);
+    const veil = $('#overture');
+    const prelude = overture(veil, $('.brand img'), low);
+    const pops = encore($('#surprise'), site.id);
     let view = null,
       audio = null,
       raf = 0,
       t = 0,
-      cue = 0,
-      startTime = 0,
+      px = 0,
+      py = 0,
+      x = 0,
+      y = 0,
       previous = 0,
       tap = null,
       exitAt = null,
       paused = false,
       automatic = false;
+    let lineBox = null;
+    function measure() {
+      if (!school || hero.hidden || lineBox) return;
+      const h = $('h1').getBoundingClientRect(),
+        d = dialog.getBoundingClientRect();
+      lineBox = {
+        x: (h.left + h.width * 0.465) / d.width,
+        y: (h.bottom + h.height * 0.056) / d.height,
+        w: (h.width * 0.756) / d.width,
+        h: (h.height * 0.105) / d.height,
+      };
+    }
     let timer,
       clock,
+      quality = 1,
       serial = 0,
-      opening = false;
+      opening = false,
+      slow = 0;
     function feedback(position) {
       if (!external) {
         if (audio) audio.hit(position);
@@ -149,7 +240,7 @@ class Show extends HTMLElement {
       dock.hidden = external;
     }
     function close() {
-      optics.clear();
+      pops.clear();
       ++serial;
       opening = false;
       clearTimeout(timer);
@@ -161,7 +252,7 @@ class Show extends HTMLElement {
       if (tap) tap.pause();
       tap = null;
       // Release the full-screen backing stores while the controller waits for replay.
-      counter.width = counter.height = 1;
+      veil.width = veil.height = 1;
       canvas.width = canvas.height = 1;
       if (dialog.open) dialog.close();
       pagePaused = false;
@@ -203,7 +294,7 @@ class Show extends HTMLElement {
       snd.innerHTML = icons[audible ? 'volume' : 'volume-off'];
     }
     function layout() {
-      const phone = dialog.clientWidth < dialog.clientHeight * 1.04;
+      const phone = dialog.clientWidth < dialog.clientHeight * 0.99;
 
       dialog.classList.toggle('mobile', phone);
     }
@@ -213,25 +304,29 @@ class Show extends HTMLElement {
         h = dialog.clientHeight;
       if (!w || !h) return;
       const exit = exitAt === null ? 0 : Math.min(1, (t - exitAt) / crossing);
-      const loopFade = loop && exitAt === null ? ramp(loopAt - 0.64, loopAt, t) : 0;
-      const visible = ramp(wishAt, wishAt + 0.9, t) * (1 - ramp(0, 0.48, exit)) * (1 - loopFade);
-      const pending = !photograph.naturalWidth;
-      const brightness = view ? ramp(0, 1.03, t) * (1 - loopFade) : 1;
-      shot.style.opacity = String(pending ? 0 : brightness);
-      brand.style.opacity = String(1 - loopFade);
-      const initial = ramp(0.75, 1.79, t) * (1 - ramp(7.99, 8.46, t));
-      before.hidden = initial <= 0;
-      before.style.opacity = String(initial);
-      const caption = filmTime(t);
-      if (digits.textContent !== caption) digits.textContent = caption;
+      const shot = cameraTime(t);
+      const loopFade = loop && exitAt === null ? ramp(loopAt - 0.62, loopAt, t) : 0;
+      const visible = ramp(wishAt, wishAt + 0.85, t) * (1 - ramp(0, 0.38, exit)) * (1 - loopFade);
+      const scale =
+        Math.min(devicePixelRatio || 1, low ? 1.45 : 2, Math.sqrt((low ? 1100000 : 2050000) / (w * h))) *
+        quality;
+
+      brand.style.opacity = String(ramp(3.9, 4.7, t) * (1 - loopFade));
       hero.hidden = visible <= 0;
       hero.style.opacity = String(visible);
-      hero.style.translate = '0 ' + (1 - visible) * 10 + 'px';
-      const active = view && view.render;
-      const frame = optics.draw(w, h, t, !!active, !view);
-      if (active) view.render(frame, t);
+      hero.style.translate = '0 ' + (1 - visible) * 13 + 'px';
+      if (visible >= 0.995) measure();
+      if (view) {
+        // Give WebGL time to compile behind the opening shot. TV frame playback
+        // uses the same clock as the scene, including on pause and manual replay.
+        prelude(t, w, h);
+        if (t >= 3.2 && !view.pending) view.render({ w, h, scale, t: shot, x, y, exit, lineBox });
+        canvas.style.opacity = String(1 - loopFade);
+        pops.render(t, w, h, view.fallback && t > 12.65, exit || loopFade);
+      }
       cta.disabled = visible < 0.94 || exitAt !== null;
-
+      dialog.classList.toggle('bright', school && t > 4.4);
+      dialog.classList.toggle('settled', t > wishAt || !view);
       dialog.classList.toggle('leaving', exitAt !== null);
       if (exit > 0) dialog.style.opacity = String(1 - ramp(0.26, 1, exit));
     }
@@ -243,12 +338,12 @@ class Show extends HTMLElement {
       clearTimeout(timer);
       if (audio) audio.close();
       audio = null;
-      optics.clear();
+      pops.clear();
       if (view) view.release();
       view = null;
       cancelAnimationFrame(raf);
       t = wishAt + 1;
-      counter.hidden = true;
+      veil.hidden = true;
       dialog.style.opacity = '';
       exitAt = null;
       paused = false;
@@ -256,6 +351,16 @@ class Show extends HTMLElement {
       setAudio();
       canvas.hidden = true;
       dialog.classList.add('still');
+      const img = document.createElement('picture');
+      img.innerHTML =
+        '<source media="(max-aspect-ratio: 99/100)" srcset="' +
+        href('portrait.webp') +
+        '"><img alt="" src="' +
+        href('landscape.webp') +
+        '">';
+      const poster = dialog.querySelector('picture');
+      if (poster) poster.remove();
+      dialog.prepend(img);
       layout();
       paint();
       if (automatic) timer = setTimeout(skip, 6500);
@@ -267,11 +372,16 @@ class Show extends HTMLElement {
         raf = requestAnimationFrame(tick);
         return;
       }
+      if (previous && delta > 0.062 && exitAt === null && ++slow >= 4) {
+        quality = Math.max(0.57, quality * 0.82);
+        slow = 0;
+      }
       previous = now;
-      const previousTime = t;
       t += Math.min(0.55, delta);
-      if (!photograph.naturalWidth && !photograph.complete && now - startTime < 2400) t = cue;
-      if (previousTime < 8 && t >= 8) feedback(0.8);
+      if (view.pending && t > 3.52) t = 3.52;
+      const damping = 1 - Math.exp(-Math.max(0.01, delta) * 5);
+      x += (px - x) * damping;
+      y += (py - y) * damping;
       if (loop && exitAt === null && t >= loopAt) {
         reset();
         return;
@@ -301,13 +411,8 @@ class Show extends HTMLElement {
     }
     function reset(initial = false) {
       if (!initial) signal('reset');
-      optics.clear();
-      // The site already counted down in real time. Replays still show the entire film.
-      const elapsed = Date.now() - midnight;
-      cue = initial && automatic && mode === 'live' && elapsed >= 0 && elapsed < 30000 ? 8.35 : 0;
-      previous = 0;
-      t = cue;
-      startTime = performance.now();
+      pops.clear();
+      previous = t = px = py = x = y = 0;
       previousPop = -1;
       canvas.style.opacity = '';
       if (loop && root.activeElement === cta) pause.focus({ preventScroll: true });
@@ -326,7 +431,7 @@ class Show extends HTMLElement {
         waiting = manual;
         if (styleFailed) {
           styleFailed = false;
-          style.href = href('scene.css?v=5&retry=' + Date.now());
+          style.href = href('scene.css?v=3&retry=' + Date.now());
         }
         return;
       }
@@ -343,13 +448,13 @@ class Show extends HTMLElement {
       automatic = !manual && !loop;
       if (!review && mode === 'live') remember();
       dock.hidden = true;
-      if (!photograph.getAttribute('src') || (photograph.complete && !photograph.naturalWidth)) {
-        photograph.src = href('midnight-desk.webp');
-      }
+      quality = 1;
+      slow = 0;
       dialog.style.opacity = '';
       dialog.classList.remove('still', 'leaving');
       dialog.classList.toggle('tv', television || loop);
-      counter.hidden = true;
+      const poster = dialog.querySelector('picture');
+      if (poster) poster.remove();
       canvas.hidden = false;
       dialog.showModal();
       dialog.tabIndex = -1;
@@ -361,27 +466,51 @@ class Show extends HTMLElement {
         still();
         return;
       }
-      // Start with the lightweight renderer, then substitute the 3D mechanism
-      // when its WebGL context is ready. Nothing waits on a GPU to show the desk.
-      view = { release() {} };
+      // The visitor can skip, pause, or change sound while the city loads.
+      view = { pending: true, release() {} };
       reset(true);
       if (television || loop) pause.focus({ preventScroll: true });
-      opening = false;
-      if (television || !window.WebGL2RenderingContext) return;
+      timer = setTimeout(() => {
+        if (current !== serial || !opening) return;
+        ++serial;
+        opening = false;
+        still();
+      }, 9000);
+      let next = null;
       try {
-        const { mechanism } = await import('./scene.mjs?v=5');
-        if (current !== serial || !connected() || !view || prefersStill()) return;
-        const next = mechanism(counter, low);
-        if (next) {
-          view = next;
-          paint();
+        if (
+          !television &&
+          CSS.supports('width', '1cqw') &&
+          canvas.getContext('webgl2', {
+            alpha: false,
+            antialias: true,
+            powerPreference: 'default',
+            preserveDrawingBuffer: false,
+          })
+        ) {
+          const [{ stage }, { build }] = await Promise.all([
+            import('./motion.mjs'),
+            import('./scene.mjs?v=3'),
+          ]);
+          if (current !== serial) return;
+          next = await stage(canvas, build, low);
+        } else {
+          next = await framePlayer(canvas);
         }
       } catch (error) {
-        if (current !== serial || !connected() || !view) return;
-        console.warn('Using the low-power counter', error);
-        if (view) view.release();
-        view = { release() {} };
-        counter.hidden = true;
+        console.warn('Using the still celebration', error);
+      }
+      if (current !== serial || !connected()) {
+        if (next) next.release();
+        return;
+      }
+      clearTimeout(timer);
+      opening = false;
+      if (!next || prefersStill()) {
+        if (next) next.release();
+        still();
+      } else {
+        view = next;
       }
     }
     function launch(manual) {
@@ -402,11 +531,6 @@ class Show extends HTMLElement {
       if (audio) audio.leave();
       resume();
     }
-    on(photograph, 'load', () => { if (dialog.open && !view) paint(); });
-    on(photograph, 'error', () => {
-      // Keep the greeting and controls usable even if the backdrop is unavailable.
-      if (dialog.open) still();
-    });
     on($('#skip'), 'click', skip);
     on($('#dismiss'), 'click', () => {
       dock.hidden = true;
@@ -430,6 +554,18 @@ class Show extends HTMLElement {
       e.preventDefault();
       skip();
     });
+    on(dialog, 'pointermove', (e) => {
+      px = Math.max(-1, Math.min(1, (2 * e.clientX) / dialog.clientWidth - 1));
+      py = Math.max(-1, Math.min(1, (2 * e.clientY) / dialog.clientHeight - 1));
+    });
+    on(dialog, 'pointerleave', () => {
+      px = py = 0;
+    });
+    on(dialog, 'pointerup', (e) => {
+      if (e.pointerType === 'touch') {
+        px = py = 0;
+      }
+    });
     let down,
       previousPop = -1;
     function celebrate(cx, cy) {
@@ -441,7 +577,7 @@ class Show extends HTMLElement {
         resume();
       }
       previousPop = t;
-      optics.add(t, cx, cy);
+      pops.add(t, cx, cy);
       feedback(cx);
     }
     on($('#pop'), 'click', () => celebrate(Math.random() > 0.5 ? 0.78 : 0.22, 0.26 + Math.random() * 0.36));
@@ -451,6 +587,7 @@ class Show extends HTMLElement {
     on(canvas, 'pointerup', (e) => {
       if (!down || Math.hypot(down[0] - e.clientX, down[1] - e.clientY) > 12) return;
       down = null;
+      if (studio && t < 1.1) t = 1.1;
       celebrate(e.clientX / dialog.clientWidth, e.clientY / dialog.clientHeight);
     });
     on(dialog, 'keydown', (e) => {
@@ -505,15 +642,12 @@ class Show extends HTMLElement {
         e.preventDefault();
         if (!cta.disabled) enter();
         else if (television || loop) $('#sound').focus();
+        else if (studio && t < 1.1) t = 1.1;
       }
     });
-    on(counter, 'webglcontextlost', (e) => {
+    on(canvas, 'webglcontextlost', (e) => {
       e.preventDefault();
-      if (!dialog.open || !view) return;
-      view.release();
-      view = { release() {} };
-      counter.hidden = true;
-      paint();
+      if (dialog.open) still();
     });
     on(pause, 'click', () => {
       take();
@@ -538,7 +672,7 @@ class Show extends HTMLElement {
         try {
           const track = soundtrack(
             site.id,
-            () => t,
+            () => cameraTime(t),
             () => {
               if (audio !== track) return;
               track.close();
@@ -557,6 +691,7 @@ class Show extends HTMLElement {
     on(cta, 'click', enter);
     on(document, 'visibilitychange', resume);
     on(window, 'resize', () => {
+      lineBox = null;
       if (dialog.open) {
         layout();
         paint();
