@@ -10,8 +10,8 @@ const milestones = [
   {
     date: "1 Jul",
     label: "1 July 2026",
-    title: "KRAVIA takes shape.",
-    text: "We incorporated KRAVIA PRIVATE LIMITED in India to build and run our own software products.",
+    title: "The day we started.",
+    text: "We incorporated KRAVIA PRIVATE LIMITED on 1 July. Our registered office is in Malikipuram, Andhra Pradesh.",
     href: "/company/corporate-information",
     link: "Company details",
   },
@@ -19,23 +19,23 @@ const milestones = [
     date: "13 Nov",
     label: "13 November 2026",
     title: "Joining NVIDIA Inception.",
-    text: "We announced our membership in NVIDIA Inception, a startup program that gives our engineers access to technical resources.",
+    text: "On 13 November, we shared the news that NVIDIA Inception had accepted KRAVIA into its startup program.",
     href: "/newsroom/kravia-joins-nvidia-inception",
     link: "Read the announcement",
   },
   {
     date: "20 Nov",
     label: "20 November 2026",
-    title: "A focus on schools.",
-    text: "We shared our work on VidyaLuma, bringing attendance, school records and teacher-reviewed reports together.",
+    title: "A closer look at VidyaLuma.",
+    text: "We wrote about building VidyaLuma for schools. It brings attendance, student records and reports into one place.",
     href: "/newsroom/kravia-new-chapter-building-technology-products",
     link: "Read the update",
   },
   {
     date: "2027",
     label: "Our vision for 2027",
-    title: "More time for teaching.",
-    text: "Our aim for VidyaLuma is to help teachers spend less time entering the same information twice and more time with their students.",
+    title: "Mark attendance once.",
+    text: "When a teacher marks attendance in class, we want that entry to carry through to the school’s reports. That’s one way we hope to save teachers time in 2027.",
     href: "/products/vidyaluma",
     link: "Explore VidyaLuma",
   },
@@ -43,81 +43,58 @@ const milestones = [
 
 const cardFont = '"FirstLightStory", Georgia, serif';
 
-function drawCard(canvas: HTMLCanvasElement, logo: HTMLImageElement) {
-  // Keep the print-resolution canvas off the same GPU queue as the live 3D scene.
+const wish = [
+  "It’s our first New Year at KRAVIA.",
+  "We’re glad we get to share it with you.",
+] as const;
+
+function loadArtwork(path: string) {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("Card artwork unavailable"));
+    image.src = path;
+  });
+}
+
+function drawCard(canvas: HTMLCanvasElement, logo: HTMLImageElement, desk: HTMLImageElement) {
+  // Keep print-resolution work off the live scene’s GPU queue.
   const ctx = canvas.getContext("2d", { alpha: false, willReadFrequently: true });
   if (!ctx) throw new Error("Canvas unavailable");
-  const sky = ctx.createLinearGradient(0, 0, 0, 1190);
-  sky.addColorStop(0, "#030a19");
-  sky.addColorStop(0.46, "#10294a");
-  sky.addColorStop(0.64, "#274e71");
-  sky.addColorStop(0.68, "#112e50");
-  sky.addColorStop(1, "#040d1c");
-  ctx.fillStyle = sky;
+  ctx.fillStyle = "#faf5e9";
   ctx.fillRect(0, 0, 1080, 1350);
+  // Keep the brass counter, desk lamp and notebook in the print crop.
+  const crop = Math.min(desk.naturalWidth, desk.naturalHeight * 984 / 692);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(desk, desk.naturalWidth - crop, 0, crop, desk.naturalHeight, 48, 48, 984, 692);
+  ctx.fillStyle = "#1d211f";
+  ctx.font = "500 128px " + cardFont;
+  ctx.fillText("Happy New Year.", 64, 956, 952);
+  ctx.fillStyle = "#39332b";
+  ctx.font = "500 53px " + cardFont;
+  wish.forEach((line, i) => ctx.fillText(line, 70, 1050 + i * 61, 938));
+  ctx.fillStyle = "#bcb19e";
+  ctx.fillRect(70, 1177, 940, 2);
+  ctx.fillStyle = "#70442d";
+  ctx.font = "29px Georgia, serif";
+  ctx.fillText("1 January 2027", 70, 1264);
+  // Print the original, static 3:1 KRAVIA lockup in its own clear space.
+  ctx.drawImage(logo, 715, 1201, 315, 105);
+}
 
-  // A deterministic night sky keeps the artwork fixed while the recipient changes.
-  let seed = 27;
-  const random = () => ((seed = seed * 16807 % 2147483647) / 2147483647);
-  const glow = ctx.createRadialGradient(540, 783, 20, 540, 783, 462);
-  glow.addColorStop(0, "#fff2bd");
-  glow.addColorStop(0.17, "#eeae64b8");
-  glow.addColorStop(0.45, "#de896330");
-  glow.addColorStop(1, "#8d839600");
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, 1080, 783);
+function salutation(name: string) {
+  return name.trim() ? `Dear ${name.trim()},` : "From our desk to yours,";
+}
 
-  for (let i = 0; i < 560; i++) {
-    const x = random() * 1080;
-    const y = random() * 762;
-    ctx.globalAlpha = (0.2 + 0.8 * random()) * (x > 160 && x < 920 ? 0.45 : 1);
-    ctx.fillStyle = i % 3 === 0 ? "#ffda91" : "#d6e8ff";
-    ctx.beginPath();
-    ctx.arc(x, y, random() * 1.9 + 0.4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-  ctx.lineWidth = 1.4;
-  for (const radius of [432, 443, 522, 685, 696]) {
-    ctx.strokeStyle = "#f2cd8040";
-    ctx.beginPath();
-    ctx.arc(540, 783, radius, Math.PI, 2 * Math.PI);
-    ctx.stroke();
-  }
-  ctx.fillStyle = "#ffedbc";
-  ctx.beginPath();
-  ctx.arc(540, 783, 54, Math.PI, Math.PI * 2);
-  ctx.fill();
-  ctx.fillRect(0, 782, 1080, 2);
-  for (let i = 0; i < 1400; i++) {
-    const y = random() ** 2 * 190;
-    const spread = 62 + y * 0.55;
-    const x = random() * 1080;
-    const warm = Math.abs(x - 540) < spread;
-    ctx.fillStyle = warm ? "#ffdc9b" : "#9ac7fb";
-    ctx.globalAlpha = random() * (1 - y / 190) * (warm ? 0.85 : 0.23);
-    ctx.fillRect(x, 784 + y, 6 + random() * 26, 1 + 2 * random());
-  }
-  ctx.globalAlpha = 1;
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#fff8e9";
-  ctx.font = "500 98px " + cardFont;
-  ctx.fillText("Happy New Year", 540, 256, 890);
-  const foil = ctx.createLinearGradient(0, 270, 0, 524);
-  foil.addColorStop(0, "#c9984e");
-  foil.addColorStop(0.48, "#ffefbd");
-  foil.addColorStop(1, "#e8b76f");
-  ctx.fillStyle = foil;
-  ctx.font = "500 318px " + cardFont;
-  ctx.fillText("2027", 540, 514, 875);
-  ctx.fillStyle = "#fffaef";
-  ctx.font = "500 54px " + cardFont;
-  ctx.fillText("May the year bring you new ideas", 540, 1030, 937);
-  ctx.fillText("and the time to see them through.", 540, 1094, 937);
-  ctx.fillStyle = "#fff9eb";
-  ctx.fillRect(0, 1188, 1080, 162);
-  // Use the exact, static site lockup. The animated SVG can be blank at frame zero.
-  ctx.drawImage(logo, 360, 1209, 360, 120);
+function drawRecipient(context: CanvasRenderingContext2D, base: HTMLCanvasElement, name: string) {
+  // Only the single line of type changes when editing the card.
+  context.drawImage(base, 0, 741, 1080, 123, 0, 741, 1080, 123);
+  const text = salutation(name);
+  context.fillStyle = "#7e3f27";
+  context.font = "500 54px " + cardFont;
+  const size = Math.min(54, Math.floor(54 * 938 / context.measureText(text).width));
+  context.font = "500 " + size + "px " + cardFont;
+  context.fillText(text, 70, 830, 938);
 }
 
 function GreetingCard({ close }: { close: () => void }) {
@@ -137,19 +114,15 @@ function GreetingCard({ close }: { close: () => void }) {
     });
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-first-light"] });
     let active = true;
-    const logo = new Image();
-    const image = new Promise<void>((resolve, reject) => {
-      logo.onload = () => resolve();
-      logo.onerror = () => reject(new Error("Card logo unavailable"));
-      logo.src = "/brand/kravia-header-lockup-v2.png";
-    });
-    const font = document.fonts?.load("500 98px " + cardFont).catch(() => undefined);
-    Promise.all([image, font]).then(() => {
+    const logo = loadArtwork("/brand/kravia-header-lockup-v2.png");
+    const photo = loadArtwork("/new-year-2027/midnight-desk.webp");
+    const font = document.fonts?.load("500 128px " + cardFont).catch(() => undefined);
+    Promise.all([logo, photo, font]).then(([lockup, desk]) => {
       if (!active) return;
       const base = document.createElement("canvas");
       base.width = 1080;
       base.height = 1350;
-      drawCard(base, logo);
+      drawCard(base, lockup, desk);
       const context = preview.current?.getContext("2d", { alpha: false, willReadFrequently: true });
       if (!context) throw new Error("Card preview unavailable");
       context.drawImage(base, 0, 0);
@@ -166,12 +139,7 @@ function GreetingCard({ close }: { close: () => void }) {
   useEffect(() => {
     const context = preview.current?.getContext("2d", { alpha: false, willReadFrequently: true });
     if (status !== "ready" || !context || !backdrop.current) return;
-    // Only the recipient line changes when typing.
-    context.drawImage(backdrop.current, 0, 580, 1080, 140, 0, 580, 1080, 140);
-    context.fillStyle = "#fff9ef";
-    context.textAlign = "center";
-    context.font = "500 62px " + cardFont;
-    context.fillText(name.trim() || "With warm wishes", 540, 667, 918);
+    drawRecipient(context, backdrop.current, name);
   }, [name, status]);
 
   function save() {
@@ -194,15 +162,15 @@ function GreetingCard({ close }: { close: () => void }) {
           <X size={20} aria-hidden="true" />
         </button>
         <canvas ref={preview} width="1080" height="1350" className={styles.preview}
-          aria-label={`Happy New Year 2027, ${name.trim() || "with warm wishes"}. May the year bring you new ideas and the time to see them through.`} />
+          aria-label={`A desk calendar reads 2027. ${salutation(name)} Happy New Year. ${wish.join(" ")}`} />
         <div className={styles.editorBody}>
-          <p className={styles.kicker}>First Light · 2027</p>
-          <h2 id="greeting-title">A New Year wish.</h2>
+          <p className={styles.kicker}>1 January 2027</p>
+          <h2 id="greeting-title">A postcard from KRAVIA.</h2>
           <label htmlFor="greeting-recipient">Recipient’s name <span>(optional)</span></label>
           <input id="greeting-recipient" dir="auto" type="text" value={name}
-            autoComplete="off" spellCheck={false} placeholder="With warm wishes" maxLength={36}
+            autoComplete="off" spellCheck={false} placeholder="Who’s it for?" maxLength={36}
             onChange={event => setName(event.currentTarget.value)} />
-          <p className={styles.privacy}>Your card is created on this device. The name stays here.</p>
+          <p className={styles.privacy}>The name stays on this device. Download the card to send it yourself.</p>
           <button type="button" className={styles.save} disabled={status !== "ready"} onClick={save}>
             <Download size={17} aria-hidden="true" />
             {status === "loading" ? "Preparing card…" : "Download PNG"}
@@ -230,11 +198,11 @@ function Timeline() {
   }
 
   return (
-    <section id="first-light-story" data-nav-theme="dark" className={styles.story} aria-labelledby="first-light-title">
+    <section id="first-light-story" data-nav-theme="light" className={styles.story} aria-labelledby="first-light-title">
       <div className={styles.inner}>
         <div className={styles.intro}>
-          <p className={styles.kicker}>KRAVIA · 2026 in review</p>
-          <h2 id="first-light-title">Our first{" "}<br /><em>six months.</em></h2>
+          <p className={styles.kicker}>July – December 2026</p>
+          <h2 id="first-light-title">Our first{" "}<br />six months.</h2>
         </div>
         <div className={styles.timeline}>
           <div className={styles.tabs} role="tablist" aria-label="Company milestones and 2027 vision">

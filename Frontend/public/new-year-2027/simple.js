@@ -1,5 +1,5 @@
-// For TVs without ES modules, shadow DOM or dialog support. Use the approved
-// camera frames, logo, title and music without touching the site's application.
+// For TVs without ES modules, shadow DOM or dialog support. Use the shared
+// desk artwork, printed clock leaves, logo and music without touching the site's application.
 (function (win, doc) {
   'use strict';
   var site = {
@@ -29,7 +29,7 @@
     }
     var sheet = doc.createElement('link');
     sheet.rel = 'stylesheet';
-    sheet.href = prefix + 'simple.css?v=4';
+    sheet.href = prefix + 'simple.css?v=5';
     doc.head.appendChild(sheet);
     var dock = doc.createElement('button');
     dock.id = 'simple-dock';
@@ -43,12 +43,14 @@
     box.setAttribute('aria-modal', 'true');
     box.setAttribute('aria-label', 'New Year 2027');
     box.innerHTML =
-      '<canvas></canvas><div class="ny-brand"><img alt="" src="' +
+      '<img class="ny-plate" alt=""><canvas></canvas><div class="ny-shade"></div>' +
+      '<div class="ny-time" aria-hidden="true"><p>31 December 2026</p><strong></strong><p>India Standard Time</p></div>' +
+      '<div class="ny-brand"><img alt="" src="' +
       site.mark +
       '">' +
       site.name +
       '</div><button class="ny-skip">Skip</button><div class="ny-message">' +
-      (site.id === 'company' ? '' : '<p>Happy New Year 2027</p>') +
+      '<p>01 January 2027</p>' +
       '<h1>' +
       titles[site.id] +
       '</h1><button>' +
@@ -58,58 +60,62 @@
       message = box.querySelector('.ny-message');
     var canvas = box.querySelector('canvas'),
       ctx = canvas.getContext && canvas.getContext('2d');
+    var plate = box.querySelector('.ny-plate'),
+      caption = box.querySelector('.ny-time'),
+      readout = box.querySelector('.ny-time strong'),
+      optics;
+    function loadDesk() {
+      if (win.KraviaDesk) {
+        optics = win.KraviaDesk.make(plate, canvas, true);
+        if (active) poster();
+      }
+    }
     var track,
       frame,
       clock,
       begin,
       elapsed,
       paused,
-      images = {},
-      tall,
+      automatic,
       index = 0,
       active = false;
     var still = !ctx || (win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (!win.KraviaDesk) {
+      var script = doc.createElement('script');
+      script.src = prefix + 'desk-optics.js?v=5';
+      script.onload = loadDesk;
+      script.onerror = function () {
+        still = true;
+        if (active) poster();
+      };
+      doc.head.appendChild(script);
+    } else loadDesk();
     function poster() {
-      tall = win.innerWidth < win.innerHeight;
-      box.style.backgroundImage = 'url(' + prefix + (tall ? 'portrait' : 'landscape') + '.webp)';
-      images = {};
+      if (!plate.src) plate.src = prefix + 'midnight-desk.webp';
+      if (win.KraviaDesk) win.KraviaDesk.position(plate, win.innerWidth, win.innerHeight);
     }
     function paint() {
       if (!active || paused) return;
-      if (tall !== win.innerWidth < win.innerHeight) poster();
       var t = elapsed + (Date.now() - begin);
-      if (!loop && t > 15000 && mode === 'live') {
+      if (automatic && !loop && t >= 15000) {
         close();
         return;
       }
-      var n = Math.floor(t * 0.012),
-        part = Math.floor(n / 18),
-        col = tall ? 3 : 6;
-      var keep = {};
-      if (!still && n < 90) {
-        for (var j = part; j <= Math.min(part + 1, 4); j++) {
-          var img = images[j] || new Image();
-          if (!images[j]) img.src = prefix + (tall ? 'tall' : 'wide') + j + '.webp';
-          keep[j] = img;
-        }
-        var page = keep[part];
-        if (page.complete && page.naturalWidth) {
-          var w = page.naturalWidth / col,
-            h = page.naturalHeight / (18 / col);
-          if (canvas.width !== w || canvas.height !== h) {
-            canvas.width = w;
-            canvas.height = h;
-          }
-          ctx.drawImage(page, (n % col) * w, Math.floor((n % 18) / col) * h, w, h, 0, 0, w, h);
-        }
+      if (loop && !still && t > 24000) {
+        start();
+        return;
       }
-      images = keep;
-      canvas.style.display = still || n >= 90 ? 'none' : 'block';
-      message.style.visibility = still || t >= 5400 ? 'visible' : 'hidden';
-      buttons[1].disabled = message.style.visibility === 'hidden';
-      if (!still && n < 90) frame = setTimeout(paint, 80);
-      else if (loop && !still) frame = setTimeout(start, Math.max(50, 24000 - t));
-      else if (mode === 'live') frame = setTimeout(close, Math.max(50, 15000 - t));
+      var settled = still || t >= 8200;
+      box.style.opacity = automatic && !loop && !still && t > 13800 ? String((15000 - t) / 1200) : '1';
+      canvas.style.display = still ? 'none' : 'block';
+      if (optics) optics.draw(win.innerWidth, win.innerHeight, t / 1000, false, still);
+      var seconds = Math.max(0, 8 - Math.floor(t / 1000));
+      readout.textContent = seconds ? '23:59:' + (60 - seconds) : '00:00:00';
+      caption.style.visibility = settled ? 'hidden' : 'visible';
+      message.style.visibility = settled ? 'visible' : 'hidden';
+      buttons[1].disabled = !settled;
+      if (!still) frame = setTimeout(paint, t >= 7400 && t < 8300 ? 32 : 65);
+      else if (!loop && automatic) frame = setTimeout(close, Math.max(50, 6500 - t));
     }
     function focus(i) {
       index = (i + buttons.length) % buttons.length;
@@ -123,8 +129,10 @@
           buttons[3].textContent = 'Sound';
         });
     }
-    function start() {
+    function start(auto) {
       clearTimeout(frame);
+      automatic = auto === true;
+      if (optics) optics.clear();
       if (!active) {
         active = true;
         dock.style.display = 'none';
@@ -144,7 +152,8 @@
         playTrack();
       }
       begin = Date.now();
-      elapsed = 0;
+      var sinceMidnight = begin - Date.UTC(2026, 11, 31, 18, 30);
+      elapsed = automatic && !still && mode === 'live' && sinceMidnight >= 0 && sinceMidnight < 30000 ? 8350 : 0;
       paused = false;
       buttons[4].textContent = 'Pause';
       paint();
@@ -158,7 +167,7 @@
         buttons[3].textContent = 'Sound';
       }
       active = false;
-      images = {};
+      if (optics) optics.clear();
       if (box.parentNode) host.removeChild(box);
       dock.style.display = 'block';
       dock.focus({ preventScroll: true });
@@ -203,6 +212,12 @@
         '2027 · ' +
         (n <= 10 ? n : pad(Math.floor(n / 3600)) + ':' + pad(Math.floor(n / 60) % 60) + ':' + pad(n % 60));
     }
+    canvas.onclick = function (event) {
+      if (optics && active && !paused && !still) {
+        var t = (elapsed + Date.now() - begin) / 1000;
+        optics.add(t, event.clientX / win.innerWidth, event.clientY / win.innerHeight);
+      }
+    };
     buttons[0].onclick = buttons[1].onclick = close;
     buttons[2].onclick = start;
     buttons[3].onclick = function () {
@@ -220,11 +235,13 @@
     buttons[4].onclick = pause;
     dock.onclick = start;
     host.appendChild(dock);
+    win.addEventListener('resize', poster);
     doc.addEventListener('keydown', keys, true);
     doc.addEventListener('visibilitychange', visibility);
     host.stopShow = function () {
       close();
       clearInterval(clock);
+      win.removeEventListener('resize', poster);
       doc.removeEventListener('keydown', keys, true);
       doc.removeEventListener('visibilitychange', visibility);
       if (dock.parentNode) host.removeChild(dock);
@@ -236,6 +253,6 @@
       count();
       clock = setInterval(count, 1000);
     } else if (mode === 'review' || (mode === 'live' && !seen && !doc.hidden && win.pageYOffset < 80))
-      start();
+      start(true);
   };
 })(window, document);

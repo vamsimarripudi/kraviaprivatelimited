@@ -41,7 +41,8 @@ export function SiteNav() {
 
   const isCareers = pathname === "/careers" || pathname.startsWith("/careers/");
   const surface = overDarkSurface && !isCareers ? styles.onDark : "";
-  const navigationTheme = edition !== "standard" && edition !== "off" ? styles.onDark : surface;
+  const seasonal = edition !== "standard" && edition !== "off";
+  const navigationTheme = seasonal ? "" : surface;
   const dark = Boolean(navigationTheme);
   const isCurrent = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
@@ -56,7 +57,7 @@ export function SiteNav() {
           items={gooeyItems}
           activeIndex={navItems.findIndex(([, href]) => isCurrent(href))}
           theme={dark ? "dark" : "light"}
-          color={dark ? "#a7d9e6" : "#071e45"}
+          color={seasonal ? "#253441" : dark ? "#a7d9e6" : "#071e45"}
           activeTextColor={dark ? "#06101e" : "#f8fafc"}
           size="sm"
           frame={false}
