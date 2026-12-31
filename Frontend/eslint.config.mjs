@@ -6,7 +6,12 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-  globalIgnores([".next/**", ".next-*/**", "node_modules/**", "artifacts/yukta-review/**"]),
+  globalIgnores([
+    ".next/**", ".next-*/**", "node_modules/**", "artifacts/yukta-review/**",
+    // Vendored, minified Three.js r180. Its exact bytes and license are checked
+    // in first-light.test.ts. All authored scene and playback modules stay linted.
+    "public/new-year-2027/three.mjs",
+  ]),
   ...tseslint.configs.recommended,
   {
     files: ["**/*.{js,mjs,cjs,ts,tsx}"],

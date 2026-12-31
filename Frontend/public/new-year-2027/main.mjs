@@ -2,6 +2,7 @@ import { soundtrack } from './score.mjs?v=2';
 import icons from './icons.mjs';
 import { encore } from './encore.mjs?v=2';
 import { site } from './site.mjs';
+import { cameraTime, crossing, leaveAt, loopAt, overture, ramp, wishAt } from './overture.mjs?v=3';
 
 const tag = 'midnight-show-2027',
   midnight = Date.parse('2027-01-01T00:00:00+05:30');
@@ -12,14 +13,9 @@ const face = new FontFace('NY27Display', 'url(' + href('display.woff2') + ')', {
 const faces = [face];
 if (site.id === 'company')
   faces.push(new FontFace('NY27Serif', 'url(' + href('serif.woff2') + ')', { weight: '300 700' }));
-const typeset = Promise.all(
-  faces.map((f) =>
-    f
-      .load()
-      .then((font) => document.fonts.add(font))
-      .catch(() => null),
-  ),
-);
+for (const font of faces) {
+  font.load().then((face) => document.fonts.add(face)).catch(() => null);
+}
 let shown = false;
 function seen() {
   try {
@@ -122,7 +118,16 @@ async function framePlayer(canvas) {
 class Show extends HTMLElement {
   connectedCallback() {
     const mode = this.dataset.mode,
-      review = mode === 'review';
+      review = mode === 'review',
+      external = this.dataset.external === 'true';
+    let loop = this.dataset.tv === 'true',
+      enabled = this.dataset.sound === 'true',
+      showing = false,
+      ready = false,
+      waiting = false;
+    function signal(name, detail) {
+      if (external) window.dispatchEvent(new CustomEvent('kravia:' + name, { detail }));
+    }
     const root = this.shadowRoot || this.attachShadow({ mode: 'open' });
     if (this.stopShow) this.stopShow();
     const television = document.documentElement.hasAttribute('data-tv');
@@ -150,10 +155,11 @@ class Show extends HTMLElement {
     const prefersStill = () =>
       reduce.matches || minimal() || !!(navigator.connection && navigator.connection.saveData);
     root.innerHTML = `
- <link rel="stylesheet" href="${href('scene.css?v=2')}">
+ <link rel="stylesheet" href="${href('scene.css?v=3')}">
  <div id="dock" hidden><button id="start">${icons['rotate-clockwise']}<span>Replay 2027</span></button>${tool('dismiss', 'Hide celebration', 'x')}</div>
  <dialog aria-label="New Year 2027" class="${site.id}">
   <canvas aria-hidden="true"></canvas>
+  <canvas id="overture" aria-hidden="true" hidden></canvas>
   <div id="surprise" aria-hidden="true"></div>
   <div class="bar">
     <div class="brand"><img alt="" src="${site.mark}"><span>${site.name}</span></div>
@@ -178,6 +184,11 @@ class Show extends HTMLElement {
       dialog.classList.add('tv');
       dock.classList.add('tv');
     }
+    const style = $('link');
+    let styleFailed = false;
+    const brand = $('.brand');
+    const veil = $('#overture');
+    const prelude = overture(veil, $('.brand img'), low);
     const pops = encore($('#surprise'), site.id);
     let view = null,
       audio = null,
@@ -188,7 +199,7 @@ class Show extends HTMLElement {
       x = 0,
       y = 0,
       previous = 0,
-      elapsed = 0,
+      tap = null,
       exitAt = null,
       paused = false,
       automatic = false;
@@ -210,6 +221,24 @@ class Show extends HTMLElement {
       serial = 0,
       opening = false,
       slow = 0;
+    function feedback(position) {
+      if (!external) {
+        if (audio) audio.hit(position);
+        return;
+      }
+      // The page owns its music. Reuse only the short approved tap effect.
+      if (!enabled || paused || document.hidden) return;
+      if (!tap) {
+        tap = new Audio(href('step.mp3'));
+        tap.volume = 0.26;
+      }
+      tap.currentTime = 0;
+      const playing = tap.play();
+      if (playing) playing.catch(() => {});
+    }
+    function offerReplay() {
+      dock.hidden = external;
+    }
     function close() {
       pops.clear();
       ++serial;
@@ -220,7 +249,17 @@ class Show extends HTMLElement {
       view = null;
       if (audio) audio.close();
       audio = null;
+      if (tap) tap.pause();
+      tap = null;
+      // Release the full-screen backing stores while the controller waits for replay.
+      veil.width = veil.height = 1;
+      canvas.width = canvas.height = 1;
       if (dialog.open) dialog.close();
+      pagePaused = false;
+      if (showing) {
+        showing = false;
+        signal('enter');
+      }
     }
     this.cleanup = () => {
       removers.forEach((remove) => remove());
@@ -230,22 +269,29 @@ class Show extends HTMLElement {
     };
     function skip() {
       close();
-      dock.hidden = false;
-      if (mode !== 'countdown') $('#start').focus({ preventScroll: true });
+      offerReplay();
+      if (!external && mode !== 'countdown') $('#start').focus({ preventScroll: true });
     }
     function take() {
       automatic = false;
-      clearTimeout(timer);
+      if (!opening) clearTimeout(timer);
     }
+    let pagePaused = false;
     function setAudio() {
+      if (pagePaused !== paused) {
+        pagePaused = paused;
+        signal('pause', paused);
+      }
       if (audio) audio.pause(document.hidden || paused);
+      if (tap && (document.hidden || paused)) tap.pause();
     }
     function controls() {
       pause.innerHTML = icons[paused ? 'player-play' : 'player-pause'];
       pause.title = paused ? 'Play animation' : 'Pause animation';
       pause.setAttribute('aria-label', pause.title);
-      snd.setAttribute('aria-pressed', String(!!audio));
-      snd.innerHTML = icons[audio ? 'volume' : 'volume-off'];
+      const audible = external ? enabled : !!audio;
+      snd.setAttribute('aria-pressed', String(audible));
+      snd.innerHTML = icons[audible ? 'volume' : 'volume-off'];
     }
     function layout() {
       const phone = dialog.clientWidth < dialog.clientHeight * 0.99;
@@ -257,36 +303,52 @@ class Show extends HTMLElement {
       const w = dialog.clientWidth,
         h = dialog.clientHeight;
       if (!w || !h) return;
-      const exit = exitAt === null ? 0 : Math.min(1, (t - exitAt) / 1.48);
-      const visible = Math.min(1, Math.max(0, (t - 5.35) / 1.02)) * (1 - Math.min(1, exit * 4));
+      const exit = exitAt === null ? 0 : Math.min(1, (t - exitAt) / crossing);
+      const shot = cameraTime(t);
+      const loopFade = loop && exitAt === null ? ramp(loopAt - 0.62, loopAt, t) : 0;
+      const visible = ramp(wishAt, wishAt + 0.85, t) * (1 - ramp(0, 0.38, exit)) * (1 - loopFade);
       const scale =
         Math.min(devicePixelRatio || 1, low ? 1.45 : 2, Math.sqrt((low ? 1100000 : 2050000) / (w * h))) *
         quality;
 
+      brand.style.opacity = String(ramp(3.9, 4.7, t) * (1 - loopFade));
       hero.hidden = visible <= 0;
       hero.style.opacity = String(visible);
       hero.style.translate = '0 ' + (1 - visible) * 13 + 'px';
       if (visible >= 0.995) measure();
       if (view) {
-        view.render({ w, h, scale, t, x, y, exit, lineBox });
-        pops.render(t, w, h, view.fallback, exit);
+        // Give WebGL time to compile behind the opening shot. TV frame playback
+        // uses the same clock as the scene, including on pause and manual replay.
+        prelude(t, w, h);
+        if (t >= 3.2 && !view.pending) view.render({ w, h, scale, t: shot, x, y, exit, lineBox });
+        canvas.style.opacity = String(1 - loopFade);
+        pops.render(t, w, h, view.fallback && t > 12.65, exit || loopFade);
       }
       cta.disabled = visible < 0.94 || exitAt !== null;
       dialog.classList.toggle('bright', school && t > 4.4);
-      dialog.classList.toggle('settled', t > 5.35 || !view);
+      dialog.classList.toggle('settled', t > wishAt || !view);
       dialog.classList.toggle('leaving', exitAt !== null);
-      if (exit > 0) dialog.style.opacity = String(1 - Math.max(0, (exit - 0.64) / 0.36));
+      if (exit > 0) dialog.style.opacity = String(1 - ramp(0.26, 1, exit));
     }
     function still() {
+      if (opening) {
+        opening = false;
+        ++serial;
+      }
+      clearTimeout(timer);
       if (audio) audio.close();
       audio = null;
       pops.clear();
       if (view) view.release();
       view = null;
       cancelAnimationFrame(raf);
-      t = 7;
+      t = wishAt + 1;
+      veil.hidden = true;
+      dialog.style.opacity = '';
       exitAt = null;
       paused = false;
+      controls();
+      setAudio();
       canvas.hidden = true;
       dialog.classList.add('still');
       const img = document.createElement('picture');
@@ -301,12 +363,12 @@ class Show extends HTMLElement {
       dialog.prepend(img);
       layout();
       paint();
-      if (automatic) timer = setTimeout(skip, 12000);
+      if (automatic) timer = setTimeout(skip, 6500);
     }
     function tick(now) {
       if (!view || !dialog.open || document.hidden || paused) return;
       const delta = previous ? (now - previous) / 1000 : 0;
-      if (previous && delta < (low || (t > 8 && exitAt === null) ? 0.031 : 0.015)) {
+      if (previous && delta < (low || (t > 12 && exitAt === null) ? 0.031 : 0.015)) {
         raf = requestAnimationFrame(tick);
         return;
       }
@@ -316,11 +378,19 @@ class Show extends HTMLElement {
       }
       previous = now;
       t += Math.min(0.55, delta);
-      elapsed += delta;
+      if (view.pending && t > 3.52) t = 3.52;
       const damping = 1 - Math.exp(-Math.max(0.01, delta) * 5);
       x += (px - x) * damping;
       y += (py - y) * damping;
-      if ((exitAt !== null && t >= exitAt + 1.48) || (automatic && elapsed > 15 && t >= 9)) {
+      if (loop && exitAt === null && t >= loopAt) {
+        reset();
+        return;
+      }
+      if (automatic && exitAt === null && t >= leaveAt) {
+        exitAt = leaveAt;
+        if (audio) audio.leave();
+      }
+      if (exitAt !== null && t >= exitAt + crossing) {
         skip();
         return;
       }
@@ -339,9 +409,13 @@ class Show extends HTMLElement {
       setAudio();
       if (!document.hidden && view && !paused) raf = requestAnimationFrame(tick);
     }
-    function reset() {
+    function reset(initial = false) {
+      if (!initial) signal('reset');
       pops.clear();
-      previous = elapsed = t = px = py = x = y = 0;
+      previous = t = px = py = x = y = 0;
+      previousPop = -1;
+      canvas.style.opacity = '';
+      if (loop && root.activeElement === cta) pause.focus({ preventScroll: true });
       if (audio) audio.restart();
       exitAt = null;
       paused = false;
@@ -352,86 +426,97 @@ class Show extends HTMLElement {
       resume();
     }
     async function play(manual = false) {
-      if (opening || !connected()) return;
+      if (opening || !connected() || dialog.open) return;
+      if (!ready) {
+        waiting = manual;
+        if (styleFailed) {
+          styleFailed = false;
+          style.href = href('scene.css?v=3&retry=' + Date.now());
+        }
+        return;
+      }
       if (
-        !manual &&
-        !review &&
-        (document.hidden ||
-          scrollY > 80 ||
+        !manual && !review && !loop &&
+        (document.hidden || scrollY > 80 ||
           document.querySelector('dialog[open],input:focus,textarea:focus,[contenteditable]:focus'))
       ) {
-        dock.hidden = false;
+        offerReplay();
         return;
       }
       const current = ++serial;
       opening = true;
-      automatic = !manual && !review;
-      if (!review && mode !== 'countdown') remember();
-      let next = null;
-      if (!prefersStill()) {
-        try {
-          if (
-            // The baked camera path avoids a large GPU allocation on webOS TVs.
-            !television &&
-            CSS.supports('width', '1cqw') &&
-            canvas.getContext('webgl2', {
-              alpha: false,
-              antialias: true,
-              powerPreference: 'default',
-              preserveDrawingBuffer: false,
-            })
-          ) {
-            const [{ stage }, { build }] = await Promise.all([
-              import('./motion.mjs'),
-              import('./scene.mjs'),
-              typeset,
-            ]);
-            if (current !== serial) return;
-            next = await stage(canvas, build, low);
-          } else {
-            next = await framePlayer(canvas);
-          }
-        } catch (error) {
-          console.warn('Using the still celebration', error);
-        }
-      }
-      if (current !== serial || !connected()) {
-        if (next) next.release();
-        return;
-      }
-      opening = false;
-      if (
-        automatic &&
-        (document.hidden ||
-          scrollY > 80 ||
-          document.querySelector('dialog[open],input:focus,textarea:focus,[contenteditable]:focus'))
-      ) {
-        if (next) next.release();
-        dock.hidden = false;
-        return;
-      }
-      view = next;
+      automatic = !manual && !loop;
+      if (!review && mode === 'live') remember();
       dock.hidden = true;
       quality = 1;
       slow = 0;
       dialog.style.opacity = '';
       dialog.classList.remove('still', 'leaving');
+      dialog.classList.toggle('tv', television || loop);
       const poster = dialog.querySelector('picture');
       if (poster) poster.remove();
       canvas.hidden = false;
-      canvas.style.backgroundImage = '';
       dialog.showModal();
       dialog.tabIndex = -1;
       dialog.focus({ preventScroll: true });
-
-      if (view) {
-        try {
-          reset();
-        } catch (error) {
-          still();
+      showing = true;
+      signal('opened');
+      if (prefersStill()) {
+        opening = false;
+        still();
+        return;
+      }
+      // The visitor can skip, pause, or change sound while the city loads.
+      view = { pending: true, release() {} };
+      reset(true);
+      if (television || loop) pause.focus({ preventScroll: true });
+      timer = setTimeout(() => {
+        if (current !== serial || !opening) return;
+        ++serial;
+        opening = false;
+        still();
+      }, 9000);
+      let next = null;
+      try {
+        if (
+          !television &&
+          CSS.supports('width', '1cqw') &&
+          canvas.getContext('webgl2', {
+            alpha: false,
+            antialias: true,
+            powerPreference: 'default',
+            preserveDrawingBuffer: false,
+          })
+        ) {
+          const [{ stage }, { build }] = await Promise.all([
+            import('./motion.mjs'),
+            import('./scene.mjs?v=3'),
+          ]);
+          if (current !== serial) return;
+          next = await stage(canvas, build, low);
+        } else {
+          next = await framePlayer(canvas);
         }
-      } else still();
-      if (television && view) pause.focus({ preventScroll: true });
+      } catch (error) {
+        console.warn('Using the still celebration', error);
+      }
+      if (current !== serial || !connected()) {
+        if (next) next.release();
+        return;
+      }
+      clearTimeout(timer);
+      opening = false;
+      if (!next || prefersStill()) {
+        if (next) next.release();
+        still();
+      } else {
+        view = next;
+      }
+    }
+    function launch(manual) {
+      play(manual).catch(() => {
+        if (connected()) skip();
+      });
     }
     function enter() {
       if (exitAt !== null) return;
@@ -451,7 +536,20 @@ class Show extends HTMLElement {
       dock.hidden = true;
       clearInterval(clock);
     });
-    on($('#start'), 'click', () => play(true));
+    on($('#start'), 'click', () => launch(true));
+    if (external) {
+      on(window, 'kravia:show', (event) => {
+        if (dialog.open) return;
+        loop = !!(event.detail && event.detail.tv);
+        launch(true);
+      });
+      on(window, 'kravia:sound', (event) => {
+        enabled = event.detail === true;
+        if (!enabled && tap) tap.pause();
+        controls();
+      });
+      signal('sound-state');
+    }
     on(dialog, 'cancel', (e) => {
       e.preventDefault();
       skip();
@@ -480,7 +578,7 @@ class Show extends HTMLElement {
       }
       previousPop = t;
       pops.add(t, cx, cy);
-      if (audio) audio.hit(cx);
+      feedback(cx);
     }
     on($('#pop'), 'click', () => celebrate(Math.random() > 0.5 ? 0.78 : 0.22, 0.26 + Math.random() * 0.36));
     on(canvas, 'pointerdown', (e) => {
@@ -501,7 +599,7 @@ class Show extends HTMLElement {
         code === 10009 ||
         e.key === 'GoBack' ||
         e.key === 'BrowserBack' ||
-        (television && code === 8)
+        ((television || loop) && code === 8)
       ) {
         e.preventDefault();
         skip();
@@ -530,7 +628,7 @@ class Show extends HTMLElement {
         buttons[index].focus();
         return;
       }
-      if (e.key === 'Enter' && !television && e.target !== dialog) return;
+      if (e.key === 'Enter' && !television && !loop && e.target !== dialog) return;
       if ((e.key === 'Enter' || code === 13) && e.target !== dialog && e.target.tagName === 'BUTTON') {
         e.preventDefault();
         if (!e.repeat) e.target.click();
@@ -542,8 +640,8 @@ class Show extends HTMLElement {
       }
       if ((e.key === 'Enter' || code === 13) && e.target === dialog) {
         e.preventDefault();
-        if (t >= 6.35) enter();
-        else if (television) $('#sound').focus();
+        if (!cta.disabled) enter();
+        else if (television || loop) $('#sound').focus();
         else if (studio && t < 1.1) t = 1.1;
       }
     });
@@ -563,6 +661,10 @@ class Show extends HTMLElement {
     });
     on(snd, 'click', () => {
       take();
+      if (external) {
+        signal('toggle-sound');
+        return;
+      }
       if (audio) {
         audio.close();
         audio = null;
@@ -570,7 +672,7 @@ class Show extends HTMLElement {
         try {
           const track = soundtrack(
             site.id,
-            () => t,
+            () => cameraTime(t),
             () => {
               if (audio !== track) return;
               track.close();
@@ -601,7 +703,7 @@ class Show extends HTMLElement {
       if (prefersStill()) still();
       else {
         close();
-        play(true);
+        launch(true);
       }
     });
     function countdown() {
@@ -616,22 +718,26 @@ class Show extends HTMLElement {
     }
     function init() {
       if (!connected()) return;
-      if (mode === 'countdown') {
+      ready = true;
+      if (waiting) {
+        waiting = false;
+        launch(true);
+      } else if (mode === 'countdown') {
+        if (external) return;
         countdown();
         clock = setInterval(countdown, 1000);
-        dock.hidden = false;
-      } else if (mode === 'quiet' || (!review && seen())) dock.hidden = false;
-      else
-        play().catch(() => {
-          if (connected()) skip();
-        });
+        offerReplay();
+      } else if (review || (mode === 'live' && (loop || !seen()))) {
+        launch(false);
+      } else offerReplay();
     }
-    const style = $('link');
     if (style.sheet) init();
     else {
       on(style, 'load', init);
       on(style, 'error', () => {
-        root.textContent = '';
+        styleFailed = true;
+        signal('enter');
+        signal('unavailable', 'film');
       });
     }
   }

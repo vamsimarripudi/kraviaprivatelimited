@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
+import { FirstLightHero, useEdition } from "./NewYearEntry";
 import GridScan from "./grid-scan";
 import RotatingText from "./rotating-text";
 import styles from "./technology-hero.module.css";
@@ -15,6 +16,8 @@ export const heroStatements = [
 ] as const;
 
 export function TechnologyHero() {
+  const edition = useEdition();
+  if (edition !== "off" && edition !== "standard" && edition !== "quiet") return <FirstLightHero />;
   return (
     <section className={styles.hero} aria-labelledby="home-title">
       <div className={styles.backdrop} aria-hidden="true">

@@ -318,7 +318,7 @@ button svg {
 #dock {
   position: fixed;
   right: 16px;
-  bottom: max(18px, env(safe-area-inset-bottom));
+  bottom: calc(78px + var(--privacy-notice-height, 0px));
   box-shadow: 0 6px 32px #0002;
   background: #15191f;
   color: #fff;
@@ -687,7 +687,8 @@ dialog.tv .tools button {
   font-size: 2.35vh;
 }
 #dock.tv {
-  bottom: 4.7vh;
+  bottom: 12vh;
+  bottom: calc(11vh + var(--privacy-notice-height, 0px));
   right: 4.8vw;
   font-size: 2.1vh;
 }
@@ -746,4 +747,31 @@ dialog.tv button:focus,
   #start svg {
     margin-right: 8px;
   }
+}
+
+/* The page publishes its own countdown, replay and audio controls. */
+:host([data-external="true"]) #dock {
+  display: none !important;
+}
+#dock {
+  bottom: max(18px, var(--privacy-notice-height, 0px), env(safe-area-inset-bottom));
+}
+#overture {
+  pointer-events: none;
+}
+dialog.company .tools button {
+  min-height: 40px;
+  min-width: 40px;
+}
+@container (max-height:490px) and (min-aspect-ratio:1/1) {
+  dialog.company .tools button {
+    min-height: 32px;
+    min-width: 32px;
+  }
+}
+:host([data-external="true"]) .still .tools {
+  display: flex;
+}
+.still .tools button:not(#sound) {
+  display: none;
 }

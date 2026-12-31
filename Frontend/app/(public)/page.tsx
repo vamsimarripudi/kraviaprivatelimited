@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
+import { FirstLightStorySlot } from "@/components/NewYearEntry";
 import { TechnologyHero } from "@/components/technology-hero";
 import { DiwaliCelebration } from "@/components/diwali-celebration";
 import { MagneticLink } from "@/components/premium-interactions";
@@ -19,6 +20,7 @@ export default async function Home() {
       <DiwaliCelebration brand="kravia" />
       <main id="main-content">
         <TechnologyHero />
+        <FirstLightStorySlot />
         <HomepageBody profile={profile} products={products} newsroom={newsroom} />
 
         <section className="signature-prefooter">

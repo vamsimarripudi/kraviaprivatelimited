@@ -1,6 +1,6 @@
 "use client";
 
-import { NewYearEntry } from "./NewYearEntry";
+
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -14,8 +14,7 @@ const clientHydrationSnapshot = () => true;
 const serverHydrationSnapshot = () => false;
 
 export function BrandSplash() {
-  const pathname = usePathname();
-  return pathname === "/" ? <NewYearEntry><StandardSplash /></NewYearEntry> : <StandardSplash />;
+  return <StandardSplash />;
 }
 
 function StandardSplash() {

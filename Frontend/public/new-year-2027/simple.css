@@ -87,7 +87,8 @@
 }
 #simple-dock {
   right: 4%;
-  bottom: 5%;
+  bottom: 12%;
+  bottom: calc(78px + var(--privacy-notice-height, 0px));
   font:
     bold 18px/1.2 Arial,
     sans-serif;

@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import { navItems } from "@/lib/site";
 import { SiteScrollProgress } from "@/components/premium-interactions";
 import { Drawer } from "@/components/ui";
+import { YearMark, useEdition } from "./NewYearEntry";
 import GooeyNav from "./gooey-nav";
 import { observeNavigationSurface } from "./site-nav-lifecycle";
 import styles from "./site-nav.module.css";
@@ -23,6 +24,7 @@ const gooeyStyle = {
 
 export function SiteNav() {
   const pathname = usePathname();
+  const edition = useEdition();
   const header = useRef<HTMLElement>(null);
   const [menu, setMenu] = useState({ pathname, open: false });
   const [overDarkSurface, setOverDarkSurface] = useState(pathname === "/");
@@ -38,9 +40,12 @@ export function SiteNav() {
   }, [pathname]);
 
   const isCareers = pathname === "/careers" || pathname.startsWith("/careers/");
+  const surface = overDarkSurface && !isCareers ? styles.onDark : "";
+  const navigationTheme = edition !== "standard" && edition !== "off" ? styles.onDark : surface;
+  const dark = Boolean(navigationTheme);
   const isCurrent = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
-  return <header ref={header} className={`nav-wrap ${styles.root} ${isCareers ? styles.careers : ""} ${overDarkSurface && !isCareers ? styles.onDark : ""}`}>
+  return <header ref={header} className={`nav-wrap ${styles.root} ${isCareers ? styles.careers : ""} ${navigationTheme}`}>
     <a className="skip-link" href="#main-content">Skip to content</a>
     <nav className={styles.navigation} aria-label="Main navigation">
       <Link href="/" className={`${styles.island} ${styles.brand}`} aria-label="Kravia Private Limited home">
@@ -50,9 +55,9 @@ export function SiteNav() {
         <GooeyNav
           items={gooeyItems}
           activeIndex={navItems.findIndex(([, href]) => isCurrent(href))}
-          theme={overDarkSurface && !isCareers ? "dark" : "light"}
-          color={overDarkSurface && !isCareers ? "#a7d9e6" : "#071e45"}
-          activeTextColor={overDarkSurface && !isCareers ? "#06101e" : "#f8fafc"}
+          theme={dark ? "dark" : "light"}
+          color={dark ? "#a7d9e6" : "#071e45"}
+          activeTextColor={dark ? "#06101e" : "#f8fafc"}
           size="sm"
           frame={false}
           animationTime={500}
@@ -66,13 +71,14 @@ export function SiteNav() {
       <button className={`${styles.island} ${styles.menu}`} type="button" aria-label="Open menu" aria-expanded={open} aria-controls="mobile-nav" onClick={() => setOpen(true)}>
         <Menu aria-hidden="true" /><span>Menu</span>
       </button>
+      <div className="fl-nav-end"><YearMark />
       <Link href="/contact" className={`${styles.island} ${styles.contact}`} aria-label="Contact Kravia" title="Contact Kravia" aria-current={isCurrent("/contact") ? "page" : undefined}>
         <MessageCircle aria-hidden="true" focusable="false">
           <circle className={styles.contactDot} cx="8" cy="11" r="1" />
           <circle className={styles.contactDot} cx="12" cy="11" r="1" />
           <circle className={styles.contactDot} cx="16" cy="11" r="1" />
         </MessageCircle>
-      </Link>
+      </Link></div>
     </nav>
     <Drawer open={open} onClose={() => setOpen(false)} title="Kravia navigation">
       <nav id="mobile-nav" className="mobile-nav" aria-label="Mobile navigation">

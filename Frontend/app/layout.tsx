@@ -6,6 +6,8 @@ import "./public-refinements.css";
 import "./public-next-age.css";
 import { isProductionSite, publicSiteIdentity, siteUrl } from "@/lib/site";
 import { publicPageRobots } from "@/lib/crawler-policy";
+import { PublicEdition } from "@/components/NewYearEntry";
+import "./(public)/first-light.css";
 import { BrandSplash } from "@/components/brand-splash";
 import { CookiePreferences } from "@/components/cookie-preferences";
 import { OptionalAnalytics } from "@/components/optional-analytics";
@@ -40,9 +42,10 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="en" suppressHydrationWarning data-scroll-behavior="smooth"><head>
+    {process.env.NEXT_PUBLIC_KRAVIA_FIRST_LIGHT === "off" && <meta name="kravia-season" content="off" />}
     <link rel="describedby" href="/llms.txt" />
     <link rel="stylesheet" href="/display-compat.css" />
     {/* A native deferred script can run even when the framework bootstrap cannot parse. */}
-    <script defer src="/display-compat.js" />
-  </head><body className="kravia-fonts"><OrganizationJsonLd /><BrandSplash />{children}<CookiePreferences /><OptionalAnalytics /></body></html>;
+    <script defer src="/display-compat.js?v=3" />
+  </head><body className="kravia-fonts"><OrganizationJsonLd /><BrandSplash /><PublicEdition>{children}</PublicEdition><CookiePreferences /><OptionalAnalytics /></body></html>;
 }

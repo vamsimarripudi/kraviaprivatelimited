@@ -101,6 +101,75 @@ function skyline(low) {
   });
 }
 
+// Glass towers either side of the bay. One instanced draw supplies both
+// passes, so the camera flies between real facades and their moving reflections.
+function city(scene, clock, low) {
+  const random = seeded(2712);
+  const blocks = [];
+  for (const side of [-1, 1]) {
+    for (let row = 0; row < (low ? 2 : 3); row++) {
+      for (let z = 8; z < 30; z += 1.75 + random() * 1.75) {
+        const w = 0.82 + random() * 1.18, d = 0.9 + random() * 0.82;
+        const height = 2 + random() * 4.3 + row * 2.1 + (z > 17 ? random() * 4.2 : 0);
+        const x = side * (Math.max(3, 20.6 - z) + row * 2.5 + random() * 1.1);
+        blocks.push([x, height / 2, z, w, height, d]);
+        if (random() > 0.49) blocks.push([x, height + 0.23, z, w * 0.66, 0.46, d * 0.63]);
+      }
+      for (let z = -43; z < 7; z += 1.9 + random() * 2.4) {
+        const height = 0.66 + random() ** 2 * 4.9 + row * 0.75;
+        const x = side * (10.4 + row * 3.4 + 3.7 * random() - z * 0.1);
+        blocks.push([x, height / 2, z, 1.3 + random(), height, 1 + 0.84 * random()]);
+      }
+    }
+  }
+  const glass = new T.ShaderMaterial({
+    uniforms: { tm: clock },
+    vertexShader: `
+      varying vec3 world, local, face;
+      void main(){
+        vec4 p = instanceMatrix * vec4(position, 1.);
+        local = position;
+        face = normal;
+        world = p.xyz;
+        gl_Position = projectionMatrix * viewMatrix * p;
+      }`,
+    fragmentShader: `
+      varying vec3 world, local, face;
+      uniform float tm;
+      float random(vec2 p) { return fract(sin(dot(p, vec2(51.317, 17.142))) * 9408.52); }
+      void main(){
+        float front = abs(face.z);
+        float coord = mix(world.z, world.x, front);
+        float edge = abs(mix(local.z, local.x, front));
+        vec2 grid = vec2(coord * 5., world.y * 4.);
+        vec2 pane = abs(fract(grid) - .5);
+        float lit = random(floor(grid));
+        float windowLight = (1. - smoothstep(.23, .37, pane.x)) * (1. - smoothstep(.15, .29, pane.y));
+        vec3 hue = mix(vec3(.25,.49,1.), vec3(1.,.53,.17), step(.81, lit));
+        vec3 tint = vec3(.003,.011,.05) * (.5 + .5 * front + .29 * sin(coord * 17.));
+        float gleam = pow(.5 + .5 * cos(2.5 * coord + tm + world.y * .15), 4.);
+        tint += vec3(.006,.048,.23) * gleam;
+        tint += hue * windowLight * smoothstep(.35, .76, lit) * (.47 + .33 * sin(world.y * 4.));
+        float trim = max(smoothstep(.482,.5,edge), smoothstep(.488,.5,local.y));
+        tint += vec3(.055,.39,.92) * trim * (.22 + .45 * gleam);
+        tint = mix(tint, vec3(.012,.036,.118), abs(face.y));
+        tint = mix(tint, vec3(.014,.041,.13), .59 * smoothstep(15.,54.,distance(world,cameraPosition)));
+        gl_FragColor = vec4(tint,1.);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const towers = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), glass, blocks.length);
+  const transform = new T.Object3D();
+  blocks.forEach(([x, y, z, w, h, d], i) => {
+    transform.position.set(x, y, z);
+    transform.scale.set(w, h, d);
+    transform.updateMatrix();
+    towers.setMatrixAt(i, transform.matrix);
+  });
+  towers.instanceMatrix.needsUpdate = true;
+  scene.add(towers);
+}
+
 function buildNumeral(parent, character, material, trim) {
   const assembly = group(parent);
   const shape = new T.Shape();
@@ -231,7 +300,8 @@ export async function build(scene, cam, engine, low) {
     gold = goldFinish(time, false),
     edgeGold = goldFinish(time, true);
   scene.background = new T.Color(0x010319);
-  const sky = plane(scene, flat(0xffffff, { map: skyline(low) }), 0, 40, -54, 160, 80);
+  const sky = plane(scene, flat(0xffffff, { map: skyline(low) }), 0, 40, -54, 208, 80);
+  city(scene, time, low);
   const midnight = new T.ShaderMaterial({
     uniforms: { tm: time },
     vertexShader: `varying vec3 wp;varying vec3 N;
@@ -389,7 +459,14 @@ export async function build(scene, cam, engine, low) {
       .lerp(vec(0, 0.96, 0), reveal)
       .lerp(vec(0, 1.79, 0), land)
       .lerp(vec(-0.95, 1.68, -2.7), out);
-    const fov = mix(mix(m ? 63 : 47, m ? max(49, fovEnd) : 45, reveal), fovEnd, land);
+    // Descend through the towers and skim the water just as the gates open.
+    const dive = 1 - ease(0.02, 1.7, t);
+    pos.z += 9.6 * dive;
+    pos.x -= 1.17 * dive;
+    pos.y += 6.9 * dive;
+    target.y += 3.72 * dive;
+    target.z += 3.9 * dive;
+    const fov = mix(mix(m ? 63 : 47, m ? max(49, fovEnd) : 45, reveal), fovEnd, land) + dive * (m ? 8 : 10);
     const sy = 0.5 + (m ? 0.027 : 0.023) * land * (1 - out);
     shoot(cam, a, pos.toArray(), target.toArray(), fov, 0.5, sy);
     sky.position.x = pos.x * 1.1;

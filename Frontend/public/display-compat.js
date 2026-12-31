@@ -124,6 +124,8 @@
     setTimeout(recover, !modules ? 20 : tv ? 3200 : 8000);
   }
 
+  // If React owns the experience it also owns opt-out and emergency shutdown.
+  if (doc.querySelector('meta[name="kravia-season"][content="off"]')) return;
   // Independent boot path for a failed module load or an unhydrated page.
   // Normal visits do not load any celebration assets outside the event.
   if (location.pathname !== '/') return;
@@ -131,6 +133,7 @@
   var start = Date.UTC(2026, 11, 31, 12, 30);
   var midnight = Date.UTC(2026, 11, 31, 18, 30);
   var quiet = Date.UTC(2027, 0, 5, 18, 30);
+  var gold = Date.UTC(2027, 0, 3, 18, 30);
   var end = Date.UTC(2027, 0, 7, 18, 30);
   var review = /(?:^|[?&])celebrate=2027(?:&|$)/.test(location.search);
   var nextTimer, checkTimer;
@@ -147,10 +150,10 @@
             ? ''
             : now < midnight
               ? 'countdown'
-              : now < quiet
+              : now < gold
                 ? 'live'
                 : 'quiet';
-    var next = now < start ? start : now < midnight ? midnight : now < quiet ? quiet : end;
+    var next = now < start ? start : now < midnight ? midnight : now < gold ? gold : now < quiet ? quiet : end;
     if (!review && now < end) nextTimer = setTimeout(check, Math.min(2147483000, next - now + 15));
     var previous = doc.querySelector('[data-show-fallback]');
     if (previous && previous.getAttribute('data-mode') !== phase) {
@@ -160,6 +163,8 @@
     if (!phase || (previous && previous.parentNode && previous.getAttribute('data-mode') === phase)) return;
     checkTimer = setTimeout(
       function () {
+        if (root.hasAttribute('data-first-light-managed') && win.customElements && win.HTMLDialogElement && win.FontFace && win.Element.prototype.attachShadow) return;
+        try { if (sessionStorage.getItem('kravia:2027:standard') === '1') return; } catch (err) {}
         if (location.pathname !== '/' || location.hash) return;
         var host = doc.querySelector(slot);
         if (host && host.shadowRoot && host.shadowRoot.querySelector('dialog')) return;
@@ -167,6 +172,7 @@
         if (!host) {
           host = doc.createElement(slot);
           host.setAttribute('data-mode', phase);
+          if (/(?:^|[?&])tv=1(?:&|$)/.test(location.search)) host.setAttribute('data-tv', 'true');
           host.setAttribute('data-show-fallback', 'true');
           doc.body.appendChild(host);
         }
@@ -176,7 +182,7 @@
             return;
           }
           var script = doc.createElement('script');
-          script.src = '/new-year-2027/simple.js';
+          script.src = '/new-year-2027/simple.js?v=4';
           script.setAttribute('data-simple-show', '');
           script.onload = function () {
             var current = doc.querySelector(slot);
@@ -201,7 +207,7 @@
           var script = doc.createElement('script');
           script.type = 'module';
           script.setAttribute('data-midnight2027', '');
-          script.src = '/new-year-2027/main.mjs?v=2';
+          script.src = '/new-year-2027/main.mjs?v=4';
           script.onerror = simple;
           doc.head.appendChild(script);
         }
@@ -209,7 +215,7 @@
           if (doc.body.contains(host) && !host.shadowRoot) simple();
         }, 5500);
       },
-      tv ? 500 : 3500
+      tv ? 1500 : 3500
     );
   }
   check();

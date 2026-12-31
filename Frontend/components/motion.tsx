@@ -47,7 +47,7 @@ export function Reveal({ children, className = "" }: { children: React.ReactNode
 
 export function PageHero({ eyebrow, title, intro }: { eyebrow: string; title: string; intro: string }) {
   const reduce = useReducedMotion();
-  return <section className="page-hero shell"><p className="eyebrow">{eyebrow}</p><motion.h1 initial={reduce ? false : { opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .6, ease: [0.22, 1, 0.36, 1] }}>{title}</motion.h1><motion.p className="lede" initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reduce ? 0 : .08, duration: .46, ease: [0.22, 1, 0.36, 1] }}>{intro}</motion.p></section>;
+  return <section className="page-hero shell"><div className="fl-world" data-world="section" aria-hidden="true" /><p className="eyebrow">{eyebrow}</p><motion.h1 initial={reduce ? false : { opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .6, ease: [0.22, 1, 0.36, 1] }}>{title}</motion.h1><motion.p className="lede" initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reduce ? 0 : .08, duration: .46, ease: [0.22, 1, 0.36, 1] }}>{intro}</motion.p></section>;
 }
 
 export function ProductLink() {

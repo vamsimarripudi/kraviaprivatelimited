@@ -20,6 +20,7 @@
     if (!doc.body.contains(host) || host.shadowRoot || host.stopShow) return;
     // Reserve a fixed layer before first focus, including while CSS is in flight.
     var mode = host.getAttribute('data-mode');
+    var loop = host.getAttribute('data-tv') === 'true';
     var seen = memory;
     try {
       seen = seen || sessionStorage.getItem(key) === '1';
@@ -28,7 +29,7 @@
     }
     var sheet = doc.createElement('link');
     sheet.rel = 'stylesheet';
-    sheet.href = prefix + 'simple.css';
+    sheet.href = prefix + 'simple.css?v=4';
     doc.head.appendChild(sheet);
     var dock = doc.createElement('button');
     dock.id = 'simple-dock';
@@ -77,7 +78,7 @@
       if (!active || paused) return;
       if (tall !== win.innerWidth < win.innerHeight) poster();
       var t = elapsed + (Date.now() - begin);
-      if (t > 15000 && mode === 'live') {
+      if (!loop && t > 15000 && mode === 'live') {
         close();
         return;
       }
@@ -107,6 +108,7 @@
       message.style.visibility = still || t >= 5400 ? 'visible' : 'hidden';
       buttons[1].disabled = message.style.visibility === 'hidden';
       if (!still && n < 90) frame = setTimeout(paint, 80);
+      else if (loop && !still) frame = setTimeout(start, Math.max(50, 24000 - t));
       else if (mode === 'live') frame = setTimeout(close, Math.max(50, 15000 - t));
     }
     function focus(i) {
@@ -210,7 +212,7 @@
         buttons[3].textContent = 'Sound';
         return;
       }
-      track = new Audio(prefix + 'soundtrack.mp3');
+      track = new Audio(prefix + 'first-light.mp3');
       track.loop = true;
       buttons[3].textContent = 'Mute';
       if (!paused) playTrack();
@@ -229,7 +231,8 @@
       if (sheet.parentNode) sheet.parentNode.removeChild(sheet);
       host.stopShow = null;
     };
-    if (mode === 'countdown') {
+    if (loop) start();
+    else if (mode === 'countdown') {
       count();
       clock = setInterval(count, 1000);
     } else if (mode === 'review' || (mode === 'live' && !seen && !doc.hidden && win.pageYOffset < 80))

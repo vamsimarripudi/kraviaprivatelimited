@@ -50,7 +50,7 @@ export function HomepageBody({ profile, products, newsroom }: {
     ["Flagship product", featured?.name],
   ].filter(([, value]) => Boolean(value));
 
-  return <div className={styles.body}>
+  return <div className={styles.body} data-fl-body="">
     <section className={`${styles.container} ${styles.glance}`} aria-labelledby="glance-title">
       <div><p className={styles.eyebrow}>01 / AT A GLANCE</p><h2 id="glance-title">A product company<br /><em>with a clear purpose.</em></h2></div>
       <dl>{glance.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
@@ -64,6 +64,7 @@ export function HomepageBody({ profile, products, newsroom }: {
         <Link href="/company/about" className={styles.link}>Meet Kravia <ArrowUpRight aria-hidden="true" /></Link>
       </HomepageReveal>
       <HomepageReveal className={styles.systemVisual} delay={120}>
+        <div className="fl-world" data-world="network" aria-hidden="true" />
         <div className={styles.systemGrid} aria-hidden="true" />
         <div className={styles.systemCore} aria-hidden="true"><Network strokeWidth={1} /><span>KRAVIA</span></div>
         <div className={styles.systemLabels} aria-hidden="true"><span>PRODUCTS</span><span>SYSTEMS</span><span>INFRASTRUCTURE</span></div>
@@ -100,6 +101,7 @@ export function HomepageBody({ profile, products, newsroom }: {
           {isVidyaLuma ? <ProductTrackedLink event="vidyaluma_cta_clicked" product="vidyaluma" href={featured.href} className={styles.link}>Explore {featured.name} <ArrowUpRight aria-hidden="true" /></ProductTrackedLink> : <Link href={featured.href} className={styles.link}>Explore {featured.name} <ArrowUpRight aria-hidden="true" /></Link>}
         </div>
         <div className={styles.productVisual}>
+          <div className="fl-world" data-world="product" aria-hidden="true" />
           <div className={styles.productRings} aria-hidden="true"><i /><i /><i /></div>
           {isVidyaLuma && logo ? <Image src={logo.src} width={logo.width} height={logo.height} alt="VidyaLuma — a product by Kravia" sizes="(max-width: 700px) 240px, 300px" /> : <Network size={100} strokeWidth={1} aria-hidden="true" />}
           <span className={styles.productVisualLabel}>THE KRAVIA PORTFOLIO</span>
