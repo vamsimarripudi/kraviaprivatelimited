@@ -6,6 +6,7 @@
 .content a { text-decoration: underline; text-underline-offset: .2em; }
 .content a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 .answer > a, .product > a { display: inline-flex; align-items: center; min-height: 44px; }
+.answer > a:has(+ a) { margin-inline-end: 1.25rem; }
 .products, .channels { margin-top: 48px; }
 .product { padding-block: 24px; border-bottom: 1px solid var(--line); }
 .product h3 { font-size: 1.25rem; margin-bottom: 12px; }

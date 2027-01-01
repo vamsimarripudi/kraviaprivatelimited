@@ -27,6 +27,11 @@ const results = [];
 const profileRoot = "/company/leadership/";
 const leaders = ["vamsi-marripudi", "satish-manohar-pennada", "jaya-satyanarayana-mangam", "anand-kumar-gowripattapu"];
 const profilePaths = leaders.map((id) => profileRoot + id);
+const vamsiPath = profileRoot + "vamsi-marripudi";
+const vamsiTitle = "Vamsi Marripudi — Founder & CTO of KRAVIA";
+const vamsiAnswer = "Vamsi Marripudi is the Founder and Chief Technology Officer (CTO) of KRAVIA PRIVATE LIMITED.";
+const vamsiPortraits = ["", "-4x3", "-16x9"].map((ratio) => "/team/vamsi-marripudi-founder-cto-kravia" + ratio + ".webp");
+const primaryPortrait = canonicalOrigin + vamsiPortraits[0];
 const anandPath = profileRoot + "anand-kumar-gowripattapu";
 const anandAnswer = "Anand Kumar Gowripattapu is the Chief Revenue Officer (CRO) and Chief Digital Officer (CDO) of KRAVIA PRIVATE LIMITED.";
 const pagePaths = ["/", "/contact", "/support", "/company", "/company/about", "/company/startup-profile", "/company/leadership", ...profilePaths, "/company/faq", "/products/vidyaluma", "/products/nicerole", "/products/yukta", "/products/vorio"];
@@ -65,7 +70,20 @@ for (const path of pagePaths) {
     assert.equal(person.worksFor["@id"], organization["@id"]);
     assert.equal(person.worksFor.name, organization.legalName);
     assert([...organization.member, ...organization.founder].some((ref) => ref["@id"] === person["@id"]));
-    assert(metas.some((m) => m.property === "og:image" && m.content === person.image));
+    const photos = [person.image].flat();
+    assert.equal(page.primaryImageOfPage.contentUrl, photos[0]);
+    assert.equal(metas.find((m) => m.property === "og:image")?.content, photos[0]);
+    if (path === vamsiPath) {
+      assert.equal(decode(body.match(/<title>(.*?)<\/title>/)?.[1] ?? ""), vamsiTitle);
+      assert.equal(metas.find((m) => m.name === "twitter:image")?.content, primaryPortrait);
+      assert(metas.some((m) => m.name === "robots" && m.content.includes("max-image-preview:large")));
+      assert.deepEqual(person.jobTitle, ["Founder", "Chief Technology Officer"]);
+      assert.deepEqual(photos, vamsiPortraits.map((src) => canonicalOrigin + src));
+      assert.equal(organization.founder.find((p) => p["@id"] === person["@id"])?.image, primaryPortrait);
+      assert(tags(body, "a").some((link) => link.href === vamsiPortraits[0]));
+      assert(tags(body, "img").some((img) => img.alt === vamsiTitle && decodeURIComponent(img.src).includes(vamsiPortraits[0])));
+      assert(body.replace(/<script\b[\s\S]*?<\/script>/gi, "").includes(vamsiAnswer));
+    }
     if (path === anandPath) {
       assert.deepEqual(person.jobTitle, ["Chief Revenue Officer", "Chief Digital Officer"]);
       assert.equal(person.email, "ak@kraviaprivatelimited.com");
@@ -81,6 +99,11 @@ for (const path of pagePaths) {
     faqHtml = body;
     const faq = structured.find((item) => item["@type"] === "FAQPage");
     assert.equal(faq?.mainEntity?.length, 9 + leaders.length, "Expected company and leadership answers");
+    const founderQuestion = faq.mainEntity.find((item) => item.name === "Who is Vamsi Marripudi?");
+    assert.equal(founderQuestion?.acceptedAnswer.text, vamsiAnswer);
+    assert.equal(founderQuestion.about.image, primaryPortrait);
+    assert.equal(founderQuestion.about.url, canonicalOrigin + vamsiPath);
+    assert(tags(body, "a").some((link) => link.href === vamsiPortraits[0]));
     assert(faq.mainEntity.some((item) => item.name === "Who is Anand Kumar Gowripattapu?" && item.acceptedAnswer.text === anandAnswer));
     assert(faq.mainEntity.some((item) => item.name.includes("consultancy")));
     assert(faq.mainEntity.some((item) => item.name.includes("business model")));
@@ -120,6 +143,16 @@ assert(urls.length > 10);
 assert.equal(new Set(urls).size, urls.length, "Duplicate sitemap URLs");
 assert(urls.includes(`${canonicalOrigin}/company/faq`));
 for (const path of profilePaths) assert(urls.includes(canonicalOrigin + path), `Missing profile ${path}`);
+const founderEntry = sitemap.split(/<url>/).find((entry) => entry.includes(`<loc>${canonicalOrigin}${vamsiPath}</loc>`));
+for (const path of vamsiPortraits) {
+  assert(founderEntry?.includes(`<image:loc>${canonicalOrigin}${path}</image:loc>`));
+  const response = await fetch(new URL(path, base), { signal: AbortSignal.timeout(25000) });
+  assert.equal(response.status, 200, path);
+  assert.match(response.headers.get("content-type") || "", /^image\/webp/);
+  assert(!/noindex|noimageindex/i.test(response.headers.get("x-robots-tag") || ""));
+  assert((await response.arrayBuffer()).byteLength > 0);
+}
+results.push({ check: "founder-portrait-sitemap-and-images", images: vamsiPortraits.length, result: "PASS" });
 assert(sitemap.includes(`<image:loc>${canonicalOrigin}/team/anand-kumar-gowripattapu.webp</image:loc>`));
 assert(urls.includes(`${canonicalOrigin}/company/startup-profile`), "Startup profile must be listed in public sitemap");
 for (const value of urls) {
@@ -136,6 +169,7 @@ for (const path of ["/llms.txt", "/llms-full.txt", "/company/faq.md"]) {
   const { response, body } = await get(path);
   assert.match(response.headers.get("content-type") || "", path.endsWith(".md") ? /text\/markdown/ : /text\/plain/);
   assert(body.startsWith("# KRAVIA"));
+  assert(body.includes(vamsiAnswer) && body.includes(primaryPortrait) && body.includes(canonicalOrigin + vamsiPath), `${path}: missing founder source or portrait`);
   assert(body.includes(anandAnswer) && body.includes(canonicalOrigin + anandPath), `${path}: missing leadership source`);
   assert(!body.includes("<html"));
   assert(body.includes(canonicalOrigin));
@@ -158,6 +192,10 @@ for (const agent of ["Googlebot", "bingbot", "OAI-SearchBot", "PerplexityBot", "
   const profile = await get(anandPath, agent);
   assert(profile.body.replace(/<script\b[\s\S]*?<\/script>/gi, "").includes(anandAnswer), `${agent}: leadership answer missing`);
   assert(!/noindex/i.test(profile.response.headers.get("x-robots-tag") || ""));
+  const founder = await get(vamsiPath, agent);
+  assert(founder.body.replace(/<script\b[\s\S]*?<\/script>/gi, "").includes(vamsiAnswer), `${agent}: founder answer missing`);
+  assert(tags(founder.body, "meta").some((m) => m.property === "og:image" && m.content === primaryPortrait));
+  assert(!/noindex|noimageindex/i.test(founder.response.headers.get("x-robots-tag") || ""));
   results.push({ check: "home-and-leadership-user-agent-response", agent, result: "PASS" });
 }
 

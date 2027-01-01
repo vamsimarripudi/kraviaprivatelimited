@@ -20,7 +20,17 @@ export default function CompanyFaqPage() {
     "@context": "https://schema.org", "@type": "FAQPage", "@id": `${siteUrl}${companyFaqPath}#faq`,
     url: `${siteUrl}${companyFaqPath}`, isPartOf: { "@id": `${siteUrl}#website` },
     publisher: { "@id": `${siteUrl}#organization` },
-    mainEntity: questions.map((item) => ({ "@type": "Question", name: item.question, acceptedAnswer: { "@type": "Answer", text: item.answer } })),
+    mainEntity: questions.map((item) => {
+      const subject = "subject" in item ? item.subject : undefined;
+      return {
+        "@type": "Question", name: item.question,
+        ...(subject ? { about: {
+          "@type": "Person", "@id": subject.id, name: subject.name, url: siteUrl + item.source,
+          ...(subject.portrait ? { image: siteUrl + subject.portrait } : {}),
+        } } : {}),
+        acceptedAnswer: { "@type": "Answer", text: item.answer },
+      };
+    }),
   };
   return <>
     <SiteNav />
@@ -31,7 +41,11 @@ export default function CompanyFaqPage() {
       <div className={`shell ${styles.content}`}>
         <section aria-label="Company questions and answers" className={styles.answers}>
           {questions.map((item) => <section key={item.id} id={item.id} aria-labelledby={`${item.id}-title`} className={styles.answer}>
-            <h2 id={`${item.id}-title`}>{item.question}</h2><p>{item.answer}</p><Link href={item.source}>{item.sourceLabel}</Link>
+            <h2 id={`${item.id}-title`}>{item.question}</h2><p>{item.answer}</p>
+            <Link href={item.source}>{item.sourceLabel}</Link>
+            {"subject" in item && item.subject.portrait && (
+              <a href={item.subject.portrait} aria-label={`Official portrait of ${item.subject.name}`}>Official portrait</a>
+            )}
           </section>)}
         </section>
         <section aria-labelledby="public-product-information" className={styles.products}>

@@ -49,6 +49,24 @@ describe("real leadership portraits and current contributions", () => {
     }
   });
 
+  it("ships the three approved search crops of Vamsi’s current portrait without private metadata", () => {
+    const photos = teamProfiles.find((person) => person.id === "vamsi-marripudi")!.portrait!.renditions!;
+    expect(photos.map(({ width, height }) => [width, height])).toEqual([[864, 864], [1080, 810], [1152, 648]]);
+    const hashes = photos.map(({ src }) => {
+      const bytes = readFileSync(resolve(process.cwd(), "public", src.slice(1)));
+      expect(bytes.toString("ascii", 8, 12)).toBe("WEBP");
+      expect(bytes.byteLength).toBeLessThan(100_000);
+      expect(bytes.includes(Buffer.from("EXIF"))).toBe(false);
+      expect(bytes.includes(Buffer.from("XMP "))).toBe(false);
+      return createHash("sha256").update(bytes).digest("hex");
+    });
+    expect(hashes).toEqual([
+      "1d6f24c71f60d6b23ced7b8466f40e2e84451b4ff4efcaad05cf6eaf624e3197",
+      "73f444c6ab16f3fe3bb11af17e46464c2832fc8ae8d1dd0538d6cc98ca8caf9c",
+      "1e7d3d8c6ec09bb103a4da8615557ac6316b55aead98cf888276eb9a3d8b1707",
+    ]);
+  });
+
   it("ships the approved transparent VidyaLuma logo with its intrinsic dimensions", () => {
     const vidyalumaLogo = leadershipAssets.vidyalumaLogo;
     if (!vidyalumaLogo) throw new Error("The approved VidyaLuma logo must be configured");
@@ -128,7 +146,8 @@ describe("real leadership portraits and current contributions", () => {
     for (const person of teamProfiles) {
       const entry = people.find((candidate) => candidate.name === person.name);
       expect(entry).toMatchObject({
-        image: "https://www.kraviaprivatelimited.com" + person.portrait!.src,
+        image: person.portrait!.renditions?.map((photo) => "https://www.kraviaprivatelimited.com" + photo.src)
+          ?? "https://www.kraviaprivatelimited.com" + person.portrait!.src,
         jobTitle: person.jobTitles ?? person.title,
       });
       expect(entry).toHaveProperty("email", person.email);

@@ -1,6 +1,6 @@
 import { companyNarrative, publicCompanyInformation, publicProducts, type KraviaProduct } from "./corporate-content";
 import { isPublicSitemapPath } from "./crawler-policy";
-import { leadershipPath, profilePath, publishedTeam } from "./leadership";
+import { leadershipPath, profileLabel, profilePath, publishedTeam, teamPersonId } from "./leadership";
 import { publicSocialProfiles } from "./public-links";
 import { isProductionSite, siteUrl } from "./site";
 
@@ -32,7 +32,8 @@ export function companyFaqs() {
       question: `Who is ${person.name}?`,
       answer: person.biography[0],
       source: profilePath(person),
-      sourceLabel: `View ${person.name}’s KRAVIA profile`,
+      sourceLabel: person.profileRole ? profileLabel(person) : `View ${person.name}’s KRAVIA profile`,
+      subject: { name: person.name, id: teamPersonId(siteUrl, person.id), portrait: person.portrait?.renditions?.[0].src },
     })),
     { id: "products", question: "Which products are in KRAVIA's public portfolio?", answer: products.length ? `The public portfolio includes ${products.map((product) => product.name).join(", ")}. Each product has its own purpose and availability status. A product described as in development or coming soon is not a claim of general availability.` : "Current product information is available on the public portfolio page.", source: "/products", sourceLabel: "Product portfolio" },
     { id: "availability", question: "How can I check whether a product is available?", answer: "Read the current product page and contact KRAVIA about access. Public product information does not by itself confirm a launch date, price, service commitment or access entitlement.", source: "/contact", sourceLabel: "Contact KRAVIA" },
@@ -44,9 +45,13 @@ export function companyFaqs() {
 
 const absolute = (path: string) => new URL(path, siteUrl).toString();
 const link = (label: string, path: string) => `[${label}](${absolute(path)})`;
+const portraitLink = (name: string, src?: string) => src ? ` · ${link(`Official portrait of ${name}`, src)}` : "";
 
 export function companyFaqMarkdown(): string {
-  const answers = companyFaqs().map((item) => `## ${item.question}\n\n${item.answer}\n\nSource: ${link(item.sourceLabel, item.source)}`).join("\n\n");
+  const answers = companyFaqs().map((item) => {
+    const photo = "subject" in item ? portraitLink(item.subject.name, item.subject.portrait) : "";
+    return `## ${item.question}\n\n${item.answer}\n\nSource: ${link(item.sourceLabel, item.source)}${photo}`;
+  }).join("\n\n");
   const products = discoveryProducts().map((product) => `### ${product.name}\n\n${product.description}\n\nCategory: ${product.category}. Public status: ${product.status}.\n\n${link("Product information", product.href)}`).join("\n\n");
   const profiles = publicSocialProfiles.map((profile) => `- [${profile.label}](${profile.href})`).join("\n");
   return `# KRAVIA — Company questions and answers\n\n${companyFaqDescription}\n\nCanonical page: ${absolute(companyFaqPath)}\n\n${answers}\n\n## Public product information\n\n${products}\n\n## Official corporate social channels\n\n${profiles}\n`;
@@ -54,7 +59,7 @@ export function companyFaqMarkdown(): string {
 
 export function llmsIndex(): string {
   const leaders = publishedTeam().map((person) =>
-    `- ${link(person.name, profilePath(person))}: ${person.biography[0]}`
+    `- ${link(person.profileRole ? profileLabel(person) : person.name, profilePath(person))}: ${person.biography[0]}${portraitLink(person.name, person.portrait?.renditions?.[0].src)}`
   ).join("\n");
   return `# KRAVIA PRIVATE LIMITED\n\n> ${companyNarrative.summary}\n\nOfficial website: ${absolute("/")}\n\nThis is a public reading guide. It does not grant access to private records, authorize transactions, or imply that a product is generally available. Refer to the linked public pages for current details.\n\n## Leadership\n\n- ${link("Leadership and team", leadershipPath)}\n${leaders}\n\n## Company and products\n\n- ${link("Company questions and answers (Markdown)", "/company/faq.md")}: company identity, leadership, public products, status and contact routes.\n- ${link("About KRAVIA", "/company/about")}\n- ${link("Startup and product-company profile", "/company/startup-profile")}\n- ${link("Corporate information", "/company/corporate-information")}\n- ${link("Public product portfolio", "/products")}\n${discoveryProducts().map((product) => `- ${link(product.name, product.href)}: ${product.category}; ${product.status}.`).join("\n")}\n\n## Official sources\n\n- ${link("Newsroom", "/newsroom")}\n- ${link("Trust Center", "/trust")}\n- ${link("Legal policies", "/legal")}\n- ${link("Contact", "/contact")}\n- ${link("Sitemap", "/sitemap.xml")}\n\n## Optional\n\n- ${link("Expanded public overview", "/llms-full.txt")}: the public FAQ, leadership and product information in one text document.\n`;
 }

@@ -159,7 +159,11 @@ describe("Leadership & Team", () => {
 
   it("connects both founders and both team members to the existing company entity", () => {
     expect(leadershipRelationships(origin)).toEqual({
-      founder: teamProfiles.slice(0, 2).map((person) => ({ "@id": teamPersonId(origin, person.id) })),
+      founder: teamProfiles.slice(0, 2).map((person) => ({
+        "@type": "Person", "@id": teamPersonId(origin, person.id), name: person.name,
+        url: origin + leadershipPath + "/" + person.id, jobTitle: person.jobTitles ?? person.title,
+        image: origin + (person.portrait!.renditions?.[0] ?? person.portrait!).src,
+      })),
       member: teamProfiles.slice(2).map((person) => ({ "@id": teamPersonId(origin, person.id) })),
     });
     expect(source("components/structured-data.tsx")).toContain("...leadershipRelationships(siteUrl)");

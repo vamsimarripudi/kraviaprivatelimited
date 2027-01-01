@@ -14,6 +14,8 @@ export type TeamProfile = {
   initials: string;
   group: "founder" | "team";
   title: string;
+  profileRole?: string;
+  dateModified?: string;
   roleDetail: string;
   jobTitles?: readonly string[];
   disciplines: readonly string[];
@@ -21,7 +23,10 @@ export type TeamProfile = {
   biography: readonly [string, ...string[]];
   responsibilities: readonly string[];
   contribution: string;
-  portrait: LeadershipImage | null;
+  portrait: (LeadershipImage & {
+    /** Official full-size versions of the same photo, preferred square first. */
+    renditions?: readonly [LeadershipImage, ...LeadershipImage[]];
+  }) | null;
   email: string | null;
   linkedIn: `https://www.linkedin.com/in/${string}` | `https://linkedin.com/in/${string}` | null;
   instagram?: `https://www.instagram.com/${string}`;
@@ -52,6 +57,7 @@ export const leadershipAssets: { vidyalumaLogo: LeadershipImage | null } = {
 };
 
 const revenueAndDigitalRoles = ["Chief Revenue Officer", "Chief Digital Officer"] as const;
+const founderTitle = "Founder & CTO";
 
 export const teamProfiles: readonly TeamProfile[] = [
   {
@@ -59,7 +65,10 @@ export const teamProfiles: readonly TeamProfile[] = [
     name: "Vamsi Marripudi",
     initials: "VM",
     group: "founder",
-    title: "Founder & CTO",
+    title: founderTitle,
+    profileRole: `${founderTitle} of KRAVIA`,
+    jobTitles: ["Founder", "Chief Technology Officer"],
+    dateModified: "2027-01-01",
     roleDetail: "Chief Technology Officer",
     disciplines: ["Product Architect", "Full-Stack Developer", "Director"],
     biography: [
@@ -68,7 +77,14 @@ export const teamProfiles: readonly TeamProfile[] = [
     ],
     responsibilities: ["AI engineering", "Product architecture", "Full-stack development", "Day-to-day technical execution"],
     contribution: "AI Engineering & Product Architecture",
-    portrait: { src: "/team/vamsi-marripudi.webp", width: 256, height: 256, objectPosition: "50% 50%" },
+    portrait: {
+      src: "/team/vamsi-marripudi.webp", width: 256, height: 256, objectPosition: "50% 50%",
+      renditions: [
+        { src: "/team/vamsi-marripudi-founder-cto-kravia.webp", width: 864, height: 864 },
+        { src: "/team/vamsi-marripudi-founder-cto-kravia-4x3.webp", width: 1080, height: 810 },
+        { src: "/team/vamsi-marripudi-founder-cto-kravia-16x9.webp", width: 1152, height: 648 },
+      ],
+    },
     email: "Vamsi@kraviaprivatelimited.com",
     linkedIn: "https://linkedin.com/in/vamsimarripudi/",
     instagram: "https://www.instagram.com/vamsi.compile/",
@@ -161,11 +177,21 @@ export function publishedProfile(id: string, profiles: readonly TeamProfile[] = 
   return publishedTeam(profiles).find((person) => person.id === id);
 }
 
+export function profileImages(person: TeamProfile): readonly LeadershipImage[] {
+  if (person.publicationStatus !== "approved" || !person.portrait) return [];
+  return person.portrait.renditions ?? [person.portrait];
+}
+
+export function profileLabel(person: TeamProfile) {
+  return person.profileRole ? `${person.name} — ${person.profileRole}` : `${person.name}, ${person.title} at KRAVIA`;
+}
+
 // Keep the existing person ID stable across the directory, organization and profile page.
 function personSchema(base: string, person: TeamProfile) {
   const sameAs: string[] = profileSocialLinks(person).map((link) => link.href);
   if (person.portfolio) sameAs.push(person.portfolio);
   const url = base + profilePath(person);
+  const images = profileImages(person).map(({ src }) => base + src);
   return {
     "@type": "Person",
     "@id": teamPersonId(base, person.id),
@@ -176,7 +202,7 @@ function personSchema(base: string, person: TeamProfile) {
     ...(person.email ? { email: person.email } : {}),
     description: person.biography.join(" "),
     worksFor: { "@id": base + "#organization", "@type": "Corporation", name: corporateIdentity.legalName },
-    ...(person.portrait ? { image: base + person.portrait.src } : {}),
+    ...(images.length ? { image: images.length === 1 ? images[0] : images } : {}),
     ...(sameAs.length ? { sameAs } : {}),
   };
 }
@@ -185,13 +211,23 @@ export function profileJsonLd(origin: string, person: TeamProfile) {
   if (person.publicationStatus !== "approved") return null;
   const base = origin.replace(/\/$/, "");
   const url = base + profilePath(person);
+  const primary = profileImages(person)[0];
   return {
     "@context": "https://schema.org",
     "@type": "ProfilePage",
     "@id": url + "#page",
     url,
-    name: `${person.name}, ${person.title} at KRAVIA`,
+    name: profileLabel(person),
     description: person.biography[0],
+    ...(person.dateModified ? { dateModified: person.dateModified } : {}),
+    ...(primary ? {
+      primaryImageOfPage: {
+        "@type": "ImageObject", "@id": url + "#portrait",
+        url: base + primary.src, contentUrl: base + primary.src,
+        width: primary.width, height: primary.height, caption: profileLabel(person),
+        about: { "@id": teamPersonId(base, person.id) },
+      },
+    } : {}),
     isPartOf: { "@id": base + "#website" },
     publisher: { "@id": base + "#organization" },
     mainEntity: personSchema(base, person),
@@ -201,8 +237,16 @@ export function profileJsonLd(origin: string, person: TeamProfile) {
 /** Extends the site's existing company entity rather than defining a second company. */
 export function leadershipRelationships(origin: string, profiles: readonly TeamProfile[] = teamProfiles) {
   const people = publishedTeam(profiles);
+  const base = origin.replace(/\/$/, "");
   return {
-    founder: people.filter((person) => person.group === "founder").map((person) => ({ "@id": teamPersonId(origin, person.id) })),
+    founder: people.filter((person) => person.group === "founder").map((person) => {
+      const primary = profileImages(person)[0];
+      return {
+        "@type": "Person", "@id": teamPersonId(base, person.id), name: person.name,
+        url: base + profilePath(person), jobTitle: person.jobTitles ?? person.title,
+        ...(primary ? { image: base + primary.src } : {}),
+      };
+    }),
     member: people.filter((person) => person.group === "team").map((person) => ({ "@id": teamPersonId(origin, person.id) })),
   };
 }

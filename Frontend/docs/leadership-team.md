@@ -11,7 +11,9 @@ The public page at `/company/leadership`, the Company and About previews, and th
 
 ## Portraits and contact links
 
-Use the supplied photograph for each person. Store only the optimised 256 × 256 WebP portrait at `public/team/<profile-id>.webp` without personal image metadata. The circular frames measure 128px on desktop, 104px on mobile and 48px in previews. The default portrait is a fallback when an image fails to load.
+Use the supplied photograph for each person. Store the optimised 256 × 256 WebP card portrait at `public/team/<profile-id>.webp`. The circular frames measure 128px on desktop, 104px on mobile and 48px in previews. The default portrait is a fallback when an image fails to load.
+
+If the person has published larger WebP versions for search, replace them together with the card photo. The first entry in `portrait.renditions` is the official square portrait. The profile, social previews, company FAQ and AI reading guides link to it. The other crops also appear in the person's structured data and the image sitemap. Keep original camera files private and strip embedded metadata from all public versions. Verify the crops and update the portrait integrity tests. Set `dateModified` to the actual date of a substantive profile change.
 
 Profile contact buttons use each person's corporate email and approved social accounts. Store canonical profile URLs without sharing parameters. The same social links appear in the person's structured data. Company social links remain separate.
 

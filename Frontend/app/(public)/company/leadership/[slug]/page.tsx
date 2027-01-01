@@ -7,7 +7,7 @@ import { SocialIcon } from "@/components/social-icon";
 import { BreadcrumbJsonLd } from "@/components/structured-data";
 import { corporateIdentity } from "@/lib/corporate-content";
 import {
-  leadershipPath, leadershipTitle, profileJsonLd, profilePath, profileSocialLinks,
+  leadershipPath, leadershipTitle, profileImages, profileJsonLd, profileLabel, profilePath, profileSocialLinks,
   publishedProfile, publishedTeam,
 } from "@/lib/leadership";
 import { buildPublicMetadata, serializeJsonLd } from "@/lib/search-metadata";
@@ -32,20 +32,25 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const path = profilePath(person);
   const title = `${person.name}, ${person.title}`;
   const description = person.biography[0];
-  const photo = person.portrait;
-  const images = photo ? [{
-    url: siteUrl + photo.src, width: photo.width, height: photo.height, alt: person.name,
-  }] : [];
+  const socialTitle = person.profileRole ? profileLabel(person) : `${title} | KRAVIA`;
+  const images = profileImages(person).map((photo) => ({
+    url: siteUrl + photo.src, width: photo.width, height: photo.height, alt: profileLabel(person),
+  }));
   const metadata = buildPublicMetadata({ title, description, path });
+  const { robots } = metadata;
   return {
     ...metadata,
-    openGraph: { ...metadata.openGraph, type: "profile", images },
-    twitter: { card: "summary", title: `${title} | KRAVIA`, description, site: "@KraviaOfficial", images },
+    title: person.profileRole ? { absolute: socialTitle } : title,
+    robots: person.portrait?.renditions && typeof robots === "object" && robots?.index
+      ? { ...robots, "max-image-preview": "large" } : robots,
+    openGraph: { ...metadata.openGraph, title: socialTitle, type: "profile", images },
+    twitter: { card: "summary", title: socialTitle, description, site: "@KraviaOfficial", images: images.slice(0, 1) },
   };
 }
 
 export default async function LeadershipProfilePage(props: Props) {
   const person = await resolveProfile(props);
+  const portrait = profileImages(person)[0];
   const pages = [
     { name: "Home", path: "/" },
     { name: "Company", path: "/company" },
@@ -62,11 +67,11 @@ export default async function LeadershipProfilePage(props: Props) {
         </nav>
         <article aria-labelledby="profile-name">
           <header className={styles.heading}>
-            <LeadershipMedia asset={person.portrait} name={person.name} fallback={person.initials} />
+            <LeadershipMedia asset={portrait ?? null} name={person.profileRole ? profileLabel(person) : person.name} fallback={person.initials} />
             <div>
               <p className={styles.eyebrow}>{corporateIdentity.legalName}</p>
               <h1 id="profile-name">{person.name}</h1>
-              <p className={styles.role}>{person.title}</p>
+              <p className={styles.role}>{person.profileRole ?? person.title}</p>
             </div>
           </header>
           <div className={styles.details}>
@@ -81,6 +86,11 @@ export default async function LeadershipProfilePage(props: Props) {
                     <SocialIcon platform={platform} />{label}<ArrowUpRight aria-hidden="true" />
                   </a>
                 ))}
+                {person.portrait?.renditions && portrait && (
+                  <a href={portrait.src} aria-label={`View the official portrait of ${person.name}`}>
+                    Official portrait<ArrowUpRight aria-hidden="true" />
+                  </a>
+                )}
               </div>
             </section>
             <section className={styles.focus} aria-labelledby="focus-title">
