@@ -11,7 +11,7 @@ const source = (path: string) => readFileSync(resolve(process.cwd(), path), "utf
 const portraitHashes: Record<string, string> = {
   "anand-kumar-gowripattapu": "629d5013ec861837c4a853661327cd66a96cdf1c4ff0eb9bf7fc5b643fe1a8a0",
   "jaya-satyanarayana-mangam": "072a80ed1c640432481f7be7f8e7f8580b15e308bf35e24771d081e8f917b686",
-  "vamsi-marripudi": "a590b794bb76a36347ecbcb6a2ea4db66067ec29f3f9e84935e223f46bdae267",
+  "vamsi-marripudi": "94092ef00724378fd110324264b5f807c575dc367a4985ee1296ca79a6fa2e6e",
   "satish-manohar-pennada": "5216a89d22f37364a0ae9b0a66e9fe43c3f25a606fe52c07a1b9510d2db81de5",
 };
 const expectedContributions: Record<string, string> = {
